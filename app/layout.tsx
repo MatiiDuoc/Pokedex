@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import SiteHeader from '@/components/SiteHeader';
@@ -71,6 +72,23 @@ export default function RootLayout({
             <p>
               Proyecto fan sin afiliación con Nintendo, Game Freak o The Pokémon
               Company.
+            </p>
+            <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-bold">
+              <Link href="/habilidades" className="text-gray-600 hover:text-red-600">
+                Habilidades
+              </Link>
+              <span className="text-gray-300">·</span>
+              <Link href="/mt" className="text-gray-600 hover:text-red-600">
+                MT, MO y DT
+              </Link>
+              <span className="text-gray-300">·</span>
+              <Link href="/objetos" className="text-gray-600 hover:text-red-600">
+                Objetos
+              </Link>
+              <span className="text-gray-300">·</span>
+              <Link href="/buscar" className="text-gray-600 hover:text-red-600">
+                Búsqueda global
+              </Link>
             </p>
             <p className="mt-1">
               Datos de Pokémon: PokeAPI. Spawns de Cobbleverse: Cobblemon 1.8.4

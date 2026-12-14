@@ -6,9 +6,9 @@ import { getPokemonIndex } from '@/services/pokedexIndex';
 export const revalidate = 604800;
 
 export const metadata: Metadata = {
-  title: 'Buscar Pokémon y guías',
+  title: 'Buscar Pokémon, habilidades, MT, objetos y guías',
   description:
-    'Búsqueda global de Pokémon por nombre, número, tipo y generación, además de guías de juegos principales y spin-offs.',
+    'Búsqueda global de Pokémon, habilidades, MT/MO, objetos y guías de juegos principales y spin-offs.',
 };
 
 interface SearchPageProps {

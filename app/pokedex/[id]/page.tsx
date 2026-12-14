@@ -230,21 +230,46 @@ export default async function PokemonDetailPage({
 
           <aside className="space-y-6">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-black text-gray-900">Habilidades</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-black text-gray-900">Habilidades</h2>
+                <Link
+                  href="/habilidades"
+                  className="text-xs font-bold text-red-600 hover:text-red-700"
+                >
+                  Ver todas
+                </Link>
+              </div>
               <ul className="mt-3 space-y-2">
                 {detail.abilities.map((ability) => (
-                  <li
-                    key={ability.name}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3 py-2"
-                  >
-                    <span className="text-sm font-semibold text-gray-800">
-                      {formatPokemonName(ability.name)}
-                    </span>
-                    {ability.isHidden && (
-                      <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
-                        Oculta
+                  <li key={ability.name}>
+                    <Link
+                      href={`/habilidades/${ability.name}`}
+                      className="block rounded-xl bg-gray-50 px-3 py-2.5 transition hover:bg-red-50"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-bold text-gray-900">
+                          {ability.displayName}
+                        </span>
+                        {ability.isHidden && (
+                          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                            Oculta
+                          </span>
+                        )}
+                      </div>
+                      {ability.description && (
+                        <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                          {ability.description}
+                          {ability.descriptionLanguage === 'en' && (
+                            <span className="ml-1 text-[10px] font-semibold text-gray-400">
+                              (en inglés)
+                            </span>
+                          )}
+                        </p>
+                      )}
+                      <span className="mt-1 inline-block text-[10px] font-bold text-red-600">
+                        Ver habilidad →
                       </span>
-                    )}
+                    </Link>
                   </li>
                 ))}
               </ul>

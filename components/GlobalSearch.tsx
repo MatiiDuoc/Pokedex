@@ -1,21 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useDeferredValue, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Disc3, Package, Sparkles } from 'lucide-react';
 import {
   LEGENDARY_FILTERS,
+  TYPE_COLORS,
   TYPE_LABELS,
   formatDexNumber,
   formatPokemonName,
   getGenerationFromId,
   getLegendaryLabel,
+  getTypeLabel,
   type LegendaryCategory,
 } from '@/lib/pokemon';
 import { getVersionGroupInfo } from '@/data/versionGroups';
 import { useTypeFilter } from '@/lib/useTypeFilter';
 import type { GameGuide } from '@/types/game';
 import type { PokemonIndexEntry } from '@/types/pokemon';
+import type {
+  SearchAbilityResult,
+  SearchItemResult,
+  SearchMachineResult,
+} from '@/types/reference';
 
 interface GlobalSearchProps {
   pokemon: PokemonIndexEntry[];
@@ -24,6 +31,27 @@ interface GlobalSearchProps {
   initialType: string;
   initialGeneration: string;
 }
+
+interface ReferenceResults {
+  abilities: SearchAbilityResult[];
+  machines: SearchMachineResult[];
+  items: SearchItemResult[];
+}
+
+type ReferenceState = ReferenceResults & { query: string };
+
+const EMPTY_REFERENCE: ReferenceResults = {
+  abilities: [],
+  machines: [],
+  items: [],
+};
+
+const EMPTY_REFERENCE_STATE: ReferenceState = {
+  query: '',
+  ...EMPTY_REFERENCE,
+};
+
+const KIND_LABELS = { tm: 'MT', hm: 'MO', tr: 'DT' } as const;
 
 export default function GlobalSearch({
   pokemon,
@@ -38,9 +66,59 @@ export default function GlobalSearch({
   const [legendary, setLegendary] = useState<LegendaryCategory | ''>('');
   const [category, setCategory] = useState('all');
   const [shiny, setShiny] = useState(false);
+  const [referenceState, setReferenceState] = useState<ReferenceState>(
+    EMPTY_REFERENCE_STATE
+  );
+  const [referenceLoading, setReferenceLoading] = useState(false);
 
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
+  const trimmedQuery = query.trim();
   const { names: typeNames, loading: typeLoading } = useTypeFilter(type);
+
+  useEffect(() => {
+    if (!trimmedQuery) return;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(async () => {
+      setReferenceLoading(true);
+      try {
+        const response = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmedQuery)}&limit=12`,
+          { signal: controller.signal }
+        );
+        if (!response.ok) throw new Error('Búsqueda no disponible');
+        const data = (await response.json()) as Partial<ReferenceResults>;
+        setReferenceState({
+          query: trimmedQuery,
+          abilities: data.abilities ?? [],
+          machines: data.machines ?? [],
+          items: data.items ?? [],
+        });
+      } catch (error) {
+        if ((error as Error).name !== 'AbortError') {
+          setReferenceState({
+            query: trimmedQuery,
+            ...EMPTY_REFERENCE,
+          });
+        }
+      } finally {
+        if (!controller.signal.aborted) setReferenceLoading(false);
+      }
+    }, 200);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [trimmedQuery]);
+
+  const reference =
+    referenceState.query === trimmedQuery
+      ? referenceState
+      : EMPTY_REFERENCE;
+  const showReferenceLoading =
+    Boolean(trimmedQuery) &&
+    (referenceLoading || referenceState.query !== trimmedQuery);
 
   const filteredPokemon = useMemo(() => {
     return pokemon
@@ -75,6 +153,11 @@ export default function GlobalSearch({
     });
   }, [games, deferredQuery, category]);
 
+  const hasReferenceResults =
+    reference.abilities.length > 0 ||
+    reference.machines.length > 0 ||
+    reference.items.length > 0;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-red-50 px-4 py-10">
       <div className="mx-auto max-w-7xl">
@@ -83,12 +166,63 @@ export default function GlobalSearch({
             Búsqueda global
           </p>
           <h1 className="mt-2 text-4xl font-black text-gray-900">
-            Busca cualquier Pokémon o guía
+            Busca Pokémon, habilidades, MT, objetos o guías
           </h1>
           <p className="mt-2 text-gray-600">
             Filtra por nombre, número, tipo o generación y salta directamente al
-            juego que estés jugando.
+            Pokémon, habilidad, máquina, objeto o juego que necesites.
           </p>
+        </div>
+
+        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+          <Link
+            href="/habilidades"
+            className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-purple-200 hover:shadow-md"
+          >
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-black text-gray-900">
+                Habilidades
+              </span>
+              <span className="block text-xs text-gray-500">
+                Qué hace cada habilidad y qué Pokémon la tienen
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/mt"
+            className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
+          >
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-red-100 text-red-700">
+              <Disc3 className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-black text-gray-900">
+                MT, MO y DT
+              </span>
+              <span className="block text-xs text-gray-500">
+                Qué enseña cada máquina y Pokémon compatibles por juego
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/objetos"
+            className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md"
+          >
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <Package className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-black text-gray-900">
+                Objetos
+              </span>
+              <span className="block text-xs text-gray-500">
+                Efectos, precios y disponibilidad por juego
+              </span>
+            </span>
+          </Link>
         </div>
 
         <div className="mb-6 grid gap-3 md:grid-cols-2 lg:grid-cols-5">
@@ -101,7 +235,7 @@ export default function GlobalSearch({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pikachu, Kanto, Legends Z-A..."
+              placeholder="Pikachu, Intimidación, MT01, Master Ball, Kanto..."
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-500 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
             />
           </div>
@@ -226,6 +360,151 @@ export default function GlobalSearch({
               </p>
             </div>
           </Link>
+        )}
+
+        {trimmedQuery && (showReferenceLoading || hasReferenceResults) && (
+          <section className="mb-10 space-y-6">
+            <h2 className="text-2xl font-black text-gray-900">
+              Habilidades, MT y objetos
+            </h2>
+            {showReferenceLoading && !hasReferenceResults && (
+              <p className="rounded-xl bg-white p-4 text-sm font-semibold text-gray-500 shadow-sm">
+                Buscando en habilidades, MT y objetos...
+              </p>
+            )}
+
+            {reference.abilities.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-xl font-black text-gray-900">
+                    <Sparkles className="h-5 w-5 text-purple-600" />
+                    Habilidades ({reference.abilities.length})
+                  </h3>
+                  <Link
+                    href={`/habilidades?q=${encodeURIComponent(trimmedQuery)}`}
+                    className="text-sm font-bold text-red-600 hover:text-red-700"
+                  >
+                    Ver todas
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {reference.abilities.map((ability) => (
+                    <Link
+                      key={ability.slug}
+                      href={`/habilidades/${ability.slug}`}
+                      className="rounded-xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-black text-gray-900">
+                          {ability.name}
+                        </h4>
+                        <span className="flex-none rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                          Gen {ability.generation}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-gray-600">
+                        {ability.effect}
+                      </p>
+                      <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-red-600">
+                        Ver habilidad <ArrowRight className="h-3 w-3" />
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {reference.machines.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-xl font-black text-gray-900">
+                    <Disc3 className="h-5 w-5 text-red-600" />
+                    MT, MO y DT ({reference.machines.length})
+                  </h3>
+                  <Link
+                    href="/mt"
+                    className="text-sm font-bold text-red-600 hover:text-red-700"
+                  >
+                    Elegir juego
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {reference.machines.map((machine) => (
+                    <Link
+                      key={`${machine.gameSlug}-${machine.machineSlug}`}
+                      href={`/mt/${machine.gameSlug}#machine-${machine.machineSlug}`}
+                      className="rounded-xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                          {machine.code}
+                        </span>
+                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                          {KIND_LABELS[machine.kind]} · {machine.gameTitle}
+                        </span>
+                      </div>
+                      <h4 className="mt-2 flex flex-wrap items-center gap-2 font-black text-gray-900">
+                        {machine.moveName}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white ${
+                            TYPE_COLORS[machine.moveType] ?? 'bg-gray-400'
+                          }`}
+                        >
+                          {getTypeLabel(machine.moveType)}
+                        </span>
+                      </h4>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">
+                        {machine.moveDescription}
+                      </p>
+                      <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-red-600">
+                        Ver movimiento y compatibles{' '}
+                        <ArrowRight className="h-3 w-3" />
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {reference.items.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-xl font-black text-gray-900">
+                    <Package className="h-5 w-5 text-amber-600" />
+                    Objetos ({reference.items.length})
+                  </h3>
+                  <Link
+                    href={`/objetos?q=${encodeURIComponent(trimmedQuery)}`}
+                    className="text-sm font-bold text-red-600 hover:text-red-700"
+                  >
+                    Ver todos
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {reference.items.map((item) => (
+                    <Link
+                      key={item.slug}
+                      href={`/objetos/${item.slug}`}
+                      className="rounded-xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-black text-gray-900">{item.name}</h4>
+                        <span className="flex-none rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          {item.categoryLabel}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-gray-600">
+                        {item.effect}
+                      </p>
+                      <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-red-600">
+                        Ver objeto <ArrowRight className="h-3 w-3" />
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         <section className="mb-10">

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { games } from '@/data/games';
 import { getPokemonIndex } from '@/services/pokedexIndex';
+import {
+  searchAbilities,
+  searchItems,
+  searchMachines,
+} from '@/services/referenceData';
 
 export const runtime = 'nodejs';
 export const revalidate = 86400;
@@ -14,11 +19,12 @@ function normalize(value: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const query = normalize(request.nextUrl.searchParams.get('q') ?? '');
+  const params = request.nextUrl.searchParams;
+  const query = normalize(params.get('q') ?? '');
 
   if (query.length < 1 || query.length > 60) {
     return NextResponse.json(
-      { pokemon: [], games: [] },
+      { pokemon: [], games: [], abilities: [], machines: [], items: [] },
       {
         headers: {
           'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
@@ -26,6 +32,9 @@ export async function GET(request: NextRequest) {
       }
     );
   }
+
+  const rawLimit = Number.parseInt(params.get('limit') ?? '8', 10);
+  const limit = Number.isFinite(rawLimit) ? Math.min(20, Math.max(4, rawLimit)) : 8;
 
   const index = await getPokemonIndex();
 
@@ -74,7 +83,13 @@ export async function GET(request: NextRequest) {
     }));
 
   return NextResponse.json(
-    { pokemon, games: gameResults },
+    {
+      pokemon,
+      games: gameResults,
+      abilities: searchAbilities(query, limit),
+      machines: searchMachines(query, limit),
+      items: searchItems(query, limit),
+    },
     {
       headers: {
         'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',

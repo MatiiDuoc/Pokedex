@@ -78,6 +78,49 @@ export default function SiteHeader() {
                 </Link>
               );
             })}
+            <details className="group relative">
+              <summary
+                className={`flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:px-3 [&::-webkit-details-marker]:hidden ${
+                  ['/habilidades', '/mt', '/objetos'].some(
+                    (href) => pathname === href || pathname.startsWith(`${href}/`)
+                  )
+                    ? 'bg-red-50 text-red-700'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                }`}
+              >
+                Referencia
+                <span className="text-[9px] transition group-open:rotate-180">▼</span>
+              </summary>
+              <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl">
+                <Link
+                  href="/habilidades"
+                  className="block rounded-lg px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-purple-50 hover:text-purple-700"
+                >
+                  Habilidades
+                  <span className="block text-[10px] font-semibold text-gray-400">
+                    Qué hace cada habilidad
+                  </span>
+                </Link>
+                <Link
+                  href="/mt"
+                  className="block rounded-lg px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-red-50 hover:text-red-700"
+                >
+                  MT, MO y DT
+                  <span className="block text-[10px] font-semibold text-gray-400">
+                    Movimientos y compatibles
+                  </span>
+                </Link>
+                <Link
+                  href="/objetos"
+                  className="block rounded-lg px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-amber-50 hover:text-amber-700"
+                >
+                  Objetos
+                  <span className="block text-[10px] font-semibold text-gray-400">
+                    Efectos y disponibilidad
+                  </span>
+                </Link>
+              </div>
+            </details>
           </nav>
 
           <div className="flex flex-none items-center gap-2">

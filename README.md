@@ -29,6 +29,26 @@ checklists por juego, guías paso a paso y visor 3D.
 - **Movimientos por versión** con nombres traducidos al español, tipo,
   categoría, potencia, precisión, STAB, ataques recomendados, MT/MO, tutor y
   huevo.
+- **Habilidades explicadas**: la ficha de cada Pokémon muestra el nombre en
+  español y qué hace cada habilidad (incluida la oculta), con enlace a
+  `/habilidades`. El listado permite buscar por nombre o efecto y filtrar por
+  generación; cada habilidad tiene su ficha con descripción por juego y todos
+  los Pokémon que pueden tenerla.
+- **MT, MO y DT por juego** (`/mt` y `/mt/[juego]`): listado completo de
+  máquinas de cada juego con el movimiento que enseña cada una, tipo,
+  potencia, precisión, PP, efecto y todos los Pokémon compatibles. Permite
+  buscar por número, movimiento o nombre de Pokémon (por ejemplo, escribir
+  «Pikachu» muestra las MT que puede aprender) y filtrar por tipo o clase.
+  Incluye Colosseum y XD, y un aviso para Leyendas: Arceus, sin máquinas en
+  PokeAPI.
+- **Objetos del juego** (`/objetos` y `/objetos/[slug]`): catálogo con efecto,
+  categoría, bolsa, precio, potencia de lanzamiento, generaciones disponibles,
+  descripción por juego y juegos en los que aparece. Se puede filtrar por
+  juego, categoría o texto, y las páginas de guía enlazan a las MT/MO y a los
+  objetos de ese juego.
+- **Búsqueda global ampliada**: el autocompletado de la cabecera y `/buscar`
+  encuentran también habilidades, MT/MO/DT (con enlace directo a la máquina y
+  su juego) y objetos, además de Pokémon y guías.
 - **Guías visuales** con mapas SVG ilustrativos de cada región, pines de ruta,
   insignias y un Pokémon representativo del tipo de cada gimnasio.
 - **Sprites de entrenadores**: cada gimnasio, miembro del Alto Mando y campeón
@@ -223,14 +243,17 @@ Tablas creadas: `users`, `sessions`, `progress` y `rate_limits`.
 - `POST /api/auth/login` — inicia sesión.
 - `POST /api/auth/logout` — cierra la sesión.
 - `GET /api/auth/me` — devuelve el usuario actual.
-- `GET /api/search?q=...` — búsqueda global de Pokémon y guías para el
-  autocompletado del inicio.
+- `GET /api/search?q=...&limit=...` — búsqueda global de Pokémon, guías,
+  habilidades, MT/MO/DT y objetos para el autocompletado y `/buscar`.
 - `GET /api/pokemon/[id]` — datos básicos de un Pokémon para añadirlo al equipo.
 - `GET /api/pokemon/[id]/moves?versionGroup=...` — movimientos aprendibles en
   un juego concreto.
 - `GET /api/pokemon/[id]/encounters?versionGroup=...` — zonas de encuentro
   filtradas por las versiones de un juego.
 - `/pokedex/[id]` — ficha completa de cada Pokémon (ISR de 7 días).
+- `/habilidades` y `/habilidades/[slug]` — listado y ficha de habilidades.
+- `/mt` y `/mt/[juego]` — MT, MO y DT por juego con compatibilidades.
+- `/objetos` y `/objetos/[slug]` — catálogo y ficha de objetos.
 - `/equipo` — Team Builder privado global con análisis de tipos.
 - `GET /api/account` — devuelve todas las guías, el equipo, los equipos por
   juego y las cacerías shiny del usuario.
@@ -346,6 +369,37 @@ creados por LUMYVERSE. Las texturas están en `public/cobbleverse/badges/` sin
 modificar y se distribuyen bajo **CC BY-NC-ND 4.0** para este proyecto fan no
 comercial. Cada gimnasio queda asociado a su insignia mediante
 `lib/cobbleverse-badges.ts`.
+
+## Habilidades, MT/MO y objetos
+
+Los datos de referencia se generan desde los CSV oficiales de PokeAPI y se
+guardan en `data/reference/`:
+
+```bash
+npm run data:abilities   # data/reference/abilities.json + pokemon-names.json
+npm run data:items       # data/reference/items.json
+npm run data:machines    # data/reference/machines.json
+```
+
+- `abilities.json` — 315 habilidades principales con nombre en español, efecto
+  y descripción por versión (con respaldo en inglés si PokeAPI aún no tiene
+  español) y los Pokémon que pueden tenerla (normales y ocultas).
+- `items.json` — objetos del juego (sin MT/MO ni categorías internas sin uso)
+  con categoría traducida, precio, efecto, descripciones agrupadas por juego,
+  versiones y generaciones de disponibilidad. Para Generación I y II la
+  disponibilidad se calcula con los índices de generación de PokeAPI.
+- `machines.json` — MT, MO y DT por `version-group` con el movimiento que
+  enseñan (nombre en español, tipo, clase de daño, potencia, precisión, PP y
+  descripción) y la lista de Pokémon compatibles obtenida de `pokemon_moves`
+  (método `machine`).
+- `pokemon-names.json` — slugs de las 1025 especies para mostrar sprites y
+  nombres en los listados de compatibilidad.
+
+`services/referenceData.ts` carga estos JSON en el servidor y expone las
+consultas de búsqueda, filtros por juego y fichas. `lib/reference.ts` contiene
+las utilidades puras (disponibilidad, descripciones por juego, búsqueda de
+máquinas) y `lib/reference-games.ts` relaciona los slugs de las guías con sus
+`version-group`, familias de DLC y los spin-offs con máquinas (Colosseum y XD).
 
 ## Traducciones de PokeAPI
 

@@ -3,6 +3,10 @@ import { notFound } from 'next/navigation';
 import GameGuideView from '@/components/GameGuideView';
 import { games, getGameBySlug } from '@/data/games';
 import { getVersionGroupInfo } from '@/data/versionGroups';
+import {
+  getItemGameBySlug,
+  getMachineGameBySlug,
+} from '@/lib/reference-games';
 import { getGamePokedex } from '@/services/gamePokedex';
 
 export const revalidate = 604800;
@@ -47,6 +51,8 @@ export default async function GuidePage({ params }: GuidePageProps) {
       pokemon={pokemon}
       pokedexLabel={versionGroup?.pokedexLabel ?? game.dexScope}
       versionGroup={versionGroup?.versionGroup ?? null}
+      hasMachineReference={Boolean(getMachineGameBySlug(game.slug))}
+      hasItemReference={Boolean(getItemGameBySlug(game.slug))}
     />
   );
 }

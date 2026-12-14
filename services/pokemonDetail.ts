@@ -6,9 +6,11 @@ import {
 } from '@/services/pokeapi';
 import moveNamesEs from '@/lib/move-names-es.json';
 import {
+  formatPokemonName,
   getGenerationFromId,
   getLegendaryCategory,
 } from '@/lib/pokemon';
+import { getAbilityBySlug } from '@/services/referenceData';
 import type { LegendaryCategory, PokemonStat } from '@/types/pokemon';
 
 const MOVE_NAMES_ES = moveNamesEs as Record<string, string>;
@@ -70,6 +72,9 @@ interface EvolutionChainResponse {
 
 export interface PokemonAbility {
   name: string;
+  displayName: string;
+  description: string;
+  descriptionLanguage: 'es' | 'en';
   isHidden: boolean;
 }
 
@@ -217,10 +222,16 @@ export const getPokemonDetail = cache(
       })),
       abilities: pokemon.abilities
         .sort((a, b) => a.slot - b.slot)
-        .map((entry) => ({
-          name: entry.ability.name,
-          isHidden: entry.is_hidden,
-        })),
+        .map((entry) => {
+          const ability = getAbilityBySlug(entry.ability.name);
+          return {
+            name: entry.ability.name,
+            displayName: ability?.name ?? formatPokemonName(entry.ability.name),
+            description: ability?.effect ?? '',
+            descriptionLanguage: ability?.effectLanguage ?? 'es',
+            isHidden: entry.is_hidden,
+          };
+        }),
       artworkUrl: getArtworkUrl(pokemon.id),
       shinyArtworkUrl: getShinyArtworkUrl(pokemon.id),
       generation: getGenerationFromId(pokemon.id),

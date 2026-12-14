@@ -3,13 +3,20 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Disc3, MapPin, Package, Search, Sparkles } from 'lucide-react';
 import {
+  TYPE_COLORS,
   formatDexNumber,
   formatPokemonName,
   getLegendaryLabel,
+  getTypeLabel,
 } from '@/lib/pokemon';
 import type { LegendaryCategory } from '@/types/pokemon';
+import type {
+  SearchAbilityResult,
+  SearchItemResult,
+  SearchMachineResult,
+} from '@/types/reference';
 
 interface SearchPokemon {
   id: number;
@@ -32,13 +39,27 @@ interface SearchGame {
 interface SearchResults {
   pokemon: SearchPokemon[];
   games: SearchGame[];
+  abilities: SearchAbilityResult[];
+  machines: SearchMachineResult[];
+  items: SearchItemResult[];
 }
 
-const EMPTY_RESULTS: SearchResults = { pokemon: [], games: [] };
+const EMPTY_RESULTS: SearchResults = {
+  pokemon: [],
+  games: [],
+  abilities: [],
+  machines: [],
+  items: [],
+};
 
 type FlatItem =
   | { type: 'pokemon'; value: SearchPokemon }
+  | { type: 'ability'; value: SearchAbilityResult }
+  | { type: 'machine'; value: SearchMachineResult }
+  | { type: 'item'; value: SearchItemResult }
   | { type: 'game'; value: SearchGame };
+
+const KIND_LABELS = { tm: 'MT', hm: 'MO', tr: 'DT' } as const;
 
 export default function GlobalSearchAutocomplete({
   inputId = 'global-search',
@@ -62,6 +83,18 @@ export default function GlobalSearchAutocomplete({
       type: 'pokemon' as const,
       value: pokemon,
     })),
+    ...results.abilities.map((ability) => ({
+      type: 'ability' as const,
+      value: ability,
+    })),
+    ...results.machines.map((machine) => ({
+      type: 'machine' as const,
+      value: machine,
+    })),
+    ...results.items.map((item) => ({
+      type: 'item' as const,
+      value: item,
+    })),
     ...results.games.map((game) => ({
       type: 'game' as const,
       value: game,
@@ -70,6 +103,10 @@ export default function GlobalSearchAutocomplete({
 
   const featured = results.pokemon[0];
   const otherPokemon = results.pokemon.slice(1);
+  const abilitiesStart = results.pokemon.length;
+  const machinesStart = abilitiesStart + results.abilities.length;
+  const itemsStart = machinesStart + results.machines.length;
+  const gamesStart = itemsStart + results.items.length;
 
   useEffect(() => {
     if (!hasQuery) return;
@@ -83,8 +120,14 @@ export default function GlobalSearchAutocomplete({
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error('Búsqueda no disponible');
-        const data = (await response.json()) as SearchResults;
-        setResults(data);
+        const data = (await response.json()) as Partial<SearchResults>;
+        setResults({
+          pokemon: data.pokemon ?? [],
+          games: data.games ?? [],
+          abilities: data.abilities ?? [],
+          machines: data.machines ?? [],
+          items: data.items ?? [],
+        });
         setOpen(true);
         setActiveIndex(-1);
       } catch (error) {
@@ -117,6 +160,20 @@ export default function GlobalSearchAutocomplete({
     setOpen(false);
     if (item.type === 'game') {
       router.push(`/guias/${item.value.slug}`);
+      return;
+    }
+    if (item.type === 'ability') {
+      router.push(`/habilidades/${item.value.slug}`);
+      return;
+    }
+    if (item.type === 'machine') {
+      router.push(
+        `/mt/${item.value.gameSlug}#machine-${item.value.machineSlug}`
+      );
+      return;
+    }
+    if (item.type === 'item') {
+      router.push(`/objetos/${item.value.slug}`);
       return;
     }
     router.push(`/pokedex/${item.value.id}`);
@@ -156,6 +213,11 @@ export default function GlobalSearchAutocomplete({
     }
   };
 
+  const rowClass = (flatIndex: number) =>
+    `flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition ${
+      activeIndex === flatIndex ? 'bg-red-50' : 'hover:bg-gray-50'
+    }`;
+
   return (
     <div ref={containerRef} className="relative">
       <form
@@ -168,7 +230,7 @@ export default function GlobalSearchAutocomplete({
         }}
       >
         <label htmlFor={inputId} className="sr-only">
-          Buscar Pokémon o guía
+          Buscar Pokémon, habilidad, MT, objeto o guía
         </label>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         <input
@@ -192,7 +254,7 @@ export default function GlobalSearchAutocomplete({
             if (hasQuery) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar Pokémon, juego o región..."
+          placeholder="Buscar Pokémon, habilidad, MT, objeto o juego..."
           className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-500 focus:border-red-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-200"
         />
       </form>
@@ -200,7 +262,7 @@ export default function GlobalSearchAutocomplete({
       {isOpen && (
         <div
           id={`${inputId}-suggestions`}
-          className="absolute left-0 top-full z-50 mt-2 w-[min(42rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl"
+          className="absolute left-0 top-full z-50 mt-2 max-h-[78vh] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-2xl"
         >
           {loading && (
             <p className="px-4 py-3 text-xs font-semibold text-gray-400">
@@ -223,9 +285,7 @@ export default function GlobalSearchAutocomplete({
               onMouseEnter={() => setActiveIndex(0)}
               onClick={() => {
                 setOpen(false);
-                router.push(
-                  `/pokedex/${featured.id}#donde-encontrarlo`
-                );
+                router.push(`/pokedex/${featured.id}#donde-encontrarlo`);
               }}
               className={`flex w-full items-center gap-4 border-b border-gray-100 p-3 text-left transition ${
                 activeIndex === 0 ? 'bg-red-50' : 'hover:bg-gray-50'
@@ -277,11 +337,7 @@ export default function GlobalSearchAutocomplete({
                     onClick={() =>
                       goToItem({ type: 'pokemon', value: pokemon })
                     }
-                    className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition ${
-                      activeIndex === flatIndex
-                        ? 'bg-red-50'
-                        : 'hover:bg-gray-50'
-                    }`}
+                    className={rowClass(flatIndex)}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -305,13 +361,146 @@ export default function GlobalSearchAutocomplete({
             </div>
           )}
 
+          {!loading && results.abilities.length > 0 && (
+            <div className="border-b border-gray-100 p-2">
+              <p className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <Sparkles className="h-3 w-3" />
+                Habilidades
+              </p>
+              {results.abilities.map((ability, index) => {
+                const flatIndex = abilitiesStart + index;
+                return (
+                  <button
+                    key={`ability-${ability.slug}`}
+                    id={`${inputId}-item-${flatIndex}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === flatIndex}
+                    onMouseEnter={() => setActiveIndex(flatIndex)}
+                    onClick={() => goToItem({ type: 'ability', value: ability })}
+                    className={rowClass(flatIndex)}
+                  >
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-purple-100 text-purple-700">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-gray-900">
+                          {ability.name}
+                        </span>
+                        <span className="flex-none rounded-full bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-700">
+                          Gen {ability.generation}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[10px] text-gray-500">
+                        {ability.effect}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 flex-none text-gray-300" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && results.machines.length > 0 && (
+            <div className="border-b border-gray-100 p-2">
+              <p className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <Disc3 className="h-3 w-3" />
+                MT, MO y DT
+              </p>
+              {results.machines.map((machine, index) => {
+                const flatIndex = machinesStart + index;
+                return (
+                  <button
+                    key={`machine-${machine.gameSlug}-${machine.machineSlug}`}
+                    id={`${inputId}-item-${flatIndex}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === flatIndex}
+                    onMouseEnter={() => setActiveIndex(flatIndex)}
+                    onClick={() =>
+                      goToItem({ type: 'machine', value: machine })
+                    }
+                    className={rowClass(flatIndex)}
+                  >
+                    <span className="flex h-9 min-w-12 flex-none items-center justify-center rounded-lg bg-red-100 px-2 text-[11px] font-black text-red-700">
+                      {machine.code}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-gray-900">
+                          {machine.moveName}
+                        </span>
+                        <span
+                          className={`flex-none rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase text-white ${
+                            TYPE_COLORS[machine.moveType] ?? 'bg-gray-400'
+                          }`}
+                        >
+                          {getTypeLabel(machine.moveType)}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[10px] text-gray-500">
+                        {KIND_LABELS[machine.kind]} · {machine.gameTitle} ·{' '}
+                        {machine.moveDescription}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 flex-none text-gray-300" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && results.items.length > 0 && (
+            <div className="border-b border-gray-100 p-2">
+              <p className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <Package className="h-3 w-3" />
+                Objetos
+              </p>
+              {results.items.map((item, index) => {
+                const flatIndex = itemsStart + index;
+                return (
+                  <button
+                    key={`item-${item.slug}`}
+                    id={`${inputId}-item-${flatIndex}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === flatIndex}
+                    onMouseEnter={() => setActiveIndex(flatIndex)}
+                    onClick={() => goToItem({ type: 'item', value: item })}
+                    className={rowClass(flatIndex)}
+                  >
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                      <Package className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-gray-900">
+                          {item.name}
+                        </span>
+                        <span className="flex-none rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                          {item.categoryLabel}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[10px] text-gray-500">
+                        {item.effect}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 flex-none text-gray-300" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {!loading && results.games.length > 0 && (
-            <div className="p-2">
+            <div className="border-b border-gray-100 p-2">
               <p className="px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
                 Guías
               </p>
               {results.games.map((game, index) => {
-                const flatIndex = results.pokemon.length + index;
+                const flatIndex = gamesStart + index;
                 return (
                   <button
                     key={`game-${game.slug}`}
@@ -321,11 +510,7 @@ export default function GlobalSearchAutocomplete({
                     aria-selected={activeIndex === flatIndex}
                     onMouseEnter={() => setActiveIndex(flatIndex)}
                     onClick={() => goToItem({ type: 'game', value: game })}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition ${
-                      activeIndex === flatIndex
-                        ? 'bg-red-50'
-                        : 'hover:bg-gray-50'
-                    }`}
+                    className={rowClass(flatIndex)}
                   >
                     <span
                       className={`h-9 w-9 flex-none rounded-lg bg-gradient-to-br ${game.accent}`}

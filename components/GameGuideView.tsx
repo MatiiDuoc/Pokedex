@@ -50,6 +50,8 @@ interface GameGuideViewProps {
   pokemon: PokemonIndexEntry[];
   pokedexLabel: string;
   versionGroup: string | null;
+  hasMachineReference?: boolean;
+  hasItemReference?: boolean;
 }
 
 type TabId =
@@ -66,6 +68,8 @@ export default function GameGuideView({
   pokemon,
   pokedexLabel,
   versionGroup,
+  hasMachineReference = false,
+  hasItemReference = false,
 }: GameGuideViewProps) {
   const [activeTab, setActiveTab] = useState<TabId>('resumen');
   const appliedDeepLink = useRef(false);
@@ -753,6 +757,42 @@ export default function GameGuideView({
                 <h2 className="text-lg font-bold text-amber-900">Antes de empezar</h2>
                 <p className="mt-1 text-sm text-amber-900/90">{game.dexNote}</p>
               </div>
+
+              {(hasMachineReference || hasItemReference) && (
+                <div className="rounded-2xl bg-white p-5 shadow-sm">
+                  <h2 className="text-lg font-bold text-gray-900">
+                    Referencia de {game.shortTitle}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-600">
+                    Consulta qué enseñan las máquinas de este juego, qué Pokémon
+                    son compatibles y qué objetos ofrece con sus efectos.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {hasMachineReference && (
+                      <Link
+                        href={`/mt/${game.slug}`}
+                        className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-red-700"
+                      >
+                        MT, MO y DT
+                      </Link>
+                    )}
+                    {hasItemReference && (
+                      <Link
+                        href={`/objetos?juego=${game.slug}`}
+                        className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-600"
+                      >
+                        Objetos del juego
+                      </Link>
+                    )}
+                    <Link
+                      href="/habilidades"
+                      className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-bold text-gray-800 transition hover:bg-gray-200"
+                    >
+                      Habilidades
+                    </Link>
+                  </div>
+                </div>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <InfoCard label="Región" value={game.region} />

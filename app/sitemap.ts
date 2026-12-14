@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { games } from '@/data/games';
+import { MACHINE_GAMES } from '@/lib/reference-games';
 import { getSiteUrl } from '@/lib/site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -43,6 +44,30 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 0.7,
     },
+    {
+      url: `${baseUrl}/habilidades`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/mt`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/objetos`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    ...MACHINE_GAMES.map((game) => ({
+      url: `${baseUrl}/mt/${game.slug}`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+    })),
     ...games.map((game) => ({
       url: `${baseUrl}/guias/${game.slug}`,
       lastModified: now,
