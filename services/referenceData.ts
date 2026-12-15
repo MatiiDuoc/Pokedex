@@ -1,5 +1,6 @@
 import 'server-only';
 import abilitiesJson from '@/data/reference/abilities.json';
+import cobbleverseJson from '@/data/reference/cobbleverse.json';
 import itemsJson from '@/data/reference/items.json';
 import itemLocationsJson from '@/data/reference/item-locations.json';
 import machineLocationsJson from '@/data/reference/machine-locations.json';
@@ -30,12 +31,14 @@ import type {
   LearnsetMoveInfo,
   MachineEntry,
   MachineListItem,
+  MachineLocationEntry,
   MachineLocationsData,
   MachineMove,
   MachinesData,
   MoveEntry,
   MoveLearnersData,
   MoveLearnsetsData,
+  MoveShopMove,
   MovesData,
   MoveSummary,
   PokemonLearnsetData,
@@ -57,15 +60,114 @@ const machineLocationsPayload =
   machineLocationsJson as unknown as MachineLocationsData;
 const versionsPayload = versionsJson as unknown as VersionsData;
 
+interface CobbleverseData {
+  items: ItemEntry[];
+  categories: ItemCategoryEntry[];
+  itemLocations: Record<string, ItemLocationData>;
+  machines: MachineEntry[];
+  machineLocations: Record<string, MachineLocationEntry>;
+}
+
+const cobbleverse = cobbleverseJson as unknown as CobbleverseData;
+
+const baseItemSlugs = new Set(itemsPayload.items.map((item) => item.slug));
+const cobbleverseExistingSlugs = new Set(
+  Object.keys(cobbleverse.itemLocations).filter((slug) => baseItemSlugs.has(slug))
+);
+
+const mergedBaseItems = itemsPayload.items.map((item) => {
+  if (!cobbleverseExistingSlugs.has(item.slug)) return item;
+  return {
+    ...item,
+    versionGroups: Array.from(
+      new Set([...item.versionGroups, 'cobbleverse'])
+    ).sort(),
+    generations: Array.from(new Set([...item.generations, 9])).sort(
+      (a, b) => a - b
+    ),
+  };
+});
+
+const mergedItemsBySlug = new Map<string, ItemEntry>();
+for (const item of mergedBaseItems) mergedItemsBySlug.set(item.slug, item);
+for (const item of cobbleverse.items) {
+  if (!mergedItemsBySlug.has(item.slug)) {
+    mergedItemsBySlug.set(item.slug, item);
+  }
+}
+
+const mergedItemCategoriesBySlug = new Map<string, ItemCategoryEntry>();
+for (const category of itemsPayload.categories) {
+  mergedItemCategoriesBySlug.set(category.slug, category);
+}
+for (const category of cobbleverse.categories) {
+  if (!mergedItemCategoriesBySlug.has(category.slug)) {
+    mergedItemCategoriesBySlug.set(category.slug, category);
+  }
+}
+
+const mergedItemLocations: Record<string, ItemLocationData> = {
+  ...itemLocationsPayload.items,
+};
+for (const [slug, data] of Object.entries(cobbleverse.itemLocations)) {
+  const existing = mergedItemLocations[slug];
+  if (!existing) {
+    mergedItemLocations[slug] = {
+      ...data,
+      acquisitions: data.acquisitions ?? [],
+    };
+    continue;
+  }
+  const acquisitions = [...(existing.acquisitions ?? [])];
+  for (const acquisition of data.acquisitions ?? []) {
+    const exists = acquisitions.some(
+      (entry) =>
+        entry.type === acquisition.type &&
+        entry.location === acquisition.location &&
+        entry.detail === acquisition.detail &&
+        entry.versionGroups.some((vg) => acquisition.versionGroups.includes(vg))
+    );
+    if (!exists) acquisitions.push(acquisition);
+  }
+  const evolutions = [...(existing.evolutions ?? [])];
+  for (const evolution of data.evolutions ?? []) {
+    const exists = evolutions.some(
+      (entry) =>
+        entry.fromId === evolution.fromId &&
+        entry.toId === evolution.toId &&
+        entry.kind === evolution.kind
+    );
+    if (!exists) evolutions.push(evolution);
+  }
+  mergedItemLocations[slug] = {
+    ...existing,
+    acquisitions,
+    ...(evolutions.length > 0 ? { evolutions } : {}),
+  };
+}
+
 export const abilities: AbilityEntry[] = abilitiesPayload.abilities;
-export const itemCategories: ItemCategoryEntry[] = itemsPayload.categories;
-export const items: ItemEntry[] = itemsPayload.items;
-export const machinesByVersionGroup = machinesPayload.versionGroups;
+export const itemCategories: ItemCategoryEntry[] = [
+  ...mergedItemCategoriesBySlug.values(),
+];
+export const items: ItemEntry[] = [...mergedItemsBySlug.values()];
+export const machinesByVersionGroup: Record<
+  string,
+  { machines: MachineEntry[] }
+> = {
+  ...machinesPayload.versionGroups,
+  cobbleverse: { machines: cobbleverse.machines },
+};
 export const moves: MoveEntry[] = movesPayload.moves;
 export const moveLearnsets = learnsetsPayload.learnsets;
-export const itemLocations = itemLocationsPayload.items;
-export const machineLocationsByVersionGroup =
-  machineLocationsPayload.versionGroups;
+export const itemLocations = mergedItemLocations;
+export const machineLocationsByVersionGroup: Record<
+  string,
+  Record<string, MachineLocationEntry>
+> = {
+  ...machineLocationsPayload.versionGroups,
+  cobbleverse: cobbleverse.machineLocations,
+};
 export const versionsData = versionsPayload;
 
 const abilitiesBySlug = new Map(abilities.map((ability) => [ability.slug, ability]));
@@ -400,9 +502,7 @@ export function getMoveLearners(
 export function getGamesForMove(moveSlug: string): string[] {
   const move = movesBySlug.get(moveSlug);
   if (!move) return [];
-  return MACHINE_GAMES.filter((game) => game.isMainSeries).map((game) => game.slug).filter((slug) => {
-    const game = getItemGameBySlug(slug);
-    if (!game) return false;
+  return MACHINE_GAMES.filter((game) => {
     const learnset = moveLearnsets[moveSlug]?.[game.versionGroup];
     if (
       learnset &&
@@ -415,7 +515,32 @@ export function getGamesForMove(moveSlug: string): string[] {
     return getMachinesForGame(game).some(
       (machine) => machine.move.slug === moveSlug
     );
-  });
+  }).map((game) => game.slug);
+}
+
+export function getLegendsArceusMoveShopMoves(): MoveShopMove[] {
+  const versionGroup = 'legends-arceus';
+  const results: MoveShopMove[] = [];
+  for (const [moveSlug, perVersion] of Object.entries(moveLearnsets)) {
+    const compatible = perVersion[versionGroup]?.tutor;
+    if (!compatible || compatible.length === 0) continue;
+    const move = movesBySlug.get(moveSlug);
+    if (!move) continue;
+    results.push({
+      slug: move.slug,
+      name: move.name,
+      nameEn: move.nameEn,
+      type: move.type,
+      damageClass: move.damageClass,
+      power: move.power,
+      accuracy: move.accuracy,
+      pp: move.pp,
+      description: move.effect,
+      descriptionLanguage: move.effectLanguage,
+      compatible: [...compatible].sort((a, b) => a - b),
+    });
+  }
+  return results.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
 export function getMachinesTeachingMove(moveSlug: string): Array<{

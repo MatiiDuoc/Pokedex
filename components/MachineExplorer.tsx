@@ -290,7 +290,7 @@ export default function MachineExplorer({
           </select>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          {game.isMainSeries && (
+          {game.itemVersionGroups.length > 0 && (
             <Link
               href={`/objetos?juego=${game.slug}`}
               className="rounded-xl bg-gray-100 px-4 py-2 font-bold text-gray-700 transition hover:bg-gray-200"
@@ -314,16 +314,24 @@ export default function MachineExplorer({
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-amber-900/90">
             {game.slug === 'legends-arceus'
-              ? 'En Leyendas: Arceus las Máquinas Técnicas se fabrican con materiales y PokeAPI todavía no registra la lista de máquinas de este juego. Puedes consultar los movimientos de cada Pokémon en su ficha y los objetos disponibles en la sección de objetos.'
-              : 'PokeAPI no tiene registradas máquinas técnicas para este juego. Puedes consultar los movimientos de cada Pokémon dentro de su guía y los objetos disponibles en la sección de objetos.'}
+              ? 'Leyendas: Arceus no tiene MT ni MO: los movimientos se enseñan en el Move Shop del Training Grounds (Zisu), en la Aldea Jubileo, a cambio de dinero. Consulta la lista de movimientos del Move Shop en /mt/legends-arceus.'
+              : 'Este juego no tiene máquinas técnicas registradas. Puedes consultar los movimientos de cada Pokémon dentro de su ficha y los objetos disponibles en la sección de objetos.'}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {game.isMainSeries && (
+            {game.itemVersionGroups.length > 0 && (
               <Link
                 href={`/objetos?juego=${game.slug}`}
                 className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-700"
               >
                 Ver objetos de {game.shortTitle}
+              </Link>
+            )}
+            {game.slug === 'legends-arceus' && (
+              <Link
+                href="/movimientos"
+                className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-amber-900 transition hover:bg-amber-100"
+              >
+                Ver movimientos
               </Link>
             )}
             <Link
@@ -544,6 +552,17 @@ export default function MachineExplorer({
                                 <p className="mt-1.5 text-[11px] font-semibold text-amber-800">
                                   Precio: {machine.locations.prices.join(' · ')}
                                 </p>
+                              ) : null}
+                              {machine.locations.details?.length ? (
+                                <ul className="mt-1.5 space-y-0.5 text-[11px] font-semibold text-amber-800">
+                                  {machine.locations.details.map(
+                                    (detail, index) => (
+                                      <li key={`${machine.slug}-detail-${index}`}>
+                                        {detail}
+                                      </li>
+                                    )
+                                  )}
+                                </ul>
                               ) : null}
                             </>
                           ) : (

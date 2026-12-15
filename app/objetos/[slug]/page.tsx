@@ -9,7 +9,11 @@ import {
   getGameNamesForDescription,
   isItemAvailableInGame,
 } from '@/lib/reference';
-import { MAIN_GAMES, getVersionGroupLabel } from '@/lib/reference-games';
+import {
+  ITEM_GAMES,
+  MAIN_GAMES,
+  getVersionGroupLabel,
+} from '@/lib/reference-games';
 import {
   getPokemonDisplayName,
   getPokemonSpriteUrl,
@@ -53,12 +57,12 @@ export default async function ItemDetailPage({
   if (!item) notFound();
 
   const locationData = getItemLocationData(item.slug);
-  const availableGames = MAIN_GAMES.filter((game) => {
+  const availableGames = ITEM_GAMES.filter((game) => {
     if (isItemAvailableInGame(item, game)) return true;
     const { acquisitions, heldBy } = getItemLocationsForGame(item.slug, game);
     return acquisitions.length > 0 || heldBy.length > 0;
   });
-  const gamesWithLocations: ItemGameLocations[] = MAIN_GAMES.map((game) => {
+  const gamesWithLocations: ItemGameLocations[] = ITEM_GAMES.map((game) => {
     const { acquisitions, heldBy } = getItemLocationsForGame(item.slug, game);
     return {
       slug: game.slug,
@@ -78,13 +82,17 @@ export default async function ItemDetailPage({
   const requestedLocationGame = rawGame
     ? gamesWithLocations.find((entry) => entry.slug === rawGame)
     : undefined;
+  const gamesWithDataReversed = [...gamesWithLocations].reverse();
   const defaultLocationGame =
     requestedLocationGame ??
-    [...gamesWithLocations]
-      .reverse()
-      .find(
-        (entry) => entry.acquisitions.length > 0 || entry.heldBy.length > 0
-      ) ??
+    gamesWithDataReversed.find(
+      (entry) =>
+        entry.slug !== 'cobbleverse' &&
+        (entry.acquisitions.length > 0 || entry.heldBy.length > 0)
+    ) ??
+    gamesWithDataReversed.find(
+      (entry) => entry.acquisitions.length > 0 || entry.heldBy.length > 0
+    ) ??
     gamesWithLocations[gamesWithLocations.length - 1];
 
   const descriptionsNewestFirst = item.descriptions;

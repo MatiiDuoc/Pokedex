@@ -229,7 +229,7 @@ export function isItemAvailableInGame(
   item: ItemEntry,
   game: ReferenceGame
 ): boolean {
-  if (!game.isMainSeries || game.itemVersionGroups.length === 0) return false;
+  if (game.itemVersionGroups.length === 0) return false;
   if (
     item.versionGroups.some((vg) => game.itemVersionGroups.includes(vg))
   ) {

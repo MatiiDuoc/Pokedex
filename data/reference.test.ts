@@ -19,7 +19,15 @@ import type {
   MovesData,
   VersionsData,
 } from '@/types/reference';
-import { MAIN_GAMES, MACHINE_GAMES, getMachineGameBySlug } from '@/lib/reference-games';
+import {
+  COBBLEVERSE_GAME,
+  ITEM_GAMES,
+  MAIN_GAMES,
+  MACHINE_GAMES,
+  getItemGameBySlug,
+  getMachineGameBySlug,
+} from '@/lib/reference-games';
+import cobbleversePayload from './reference/cobbleverse.json';
 
 const abilitiesData = abilitiesPayload as unknown as AbilitiesData;
 const itemsData = itemsPayload as unknown as ItemsData;
@@ -31,6 +39,22 @@ const itemLocationsData =
 const machineLocationsData =
   machineLocationsPayload as unknown as MachineLocationsData;
 const versionsData = versionsPayload as unknown as VersionsData;
+const cobbleverse = cobbleversePayload as unknown as {
+  items: Array<{ slug: string; name: string }>;
+  itemLocations: Record<
+    string,
+    { acquisitions?: Array<{ type: string; detail?: string; versionGroups: string[] }> }
+  >;
+  machines: Array<{
+    slug: string;
+    compatible: number[];
+    move: { slug: string };
+  }>;
+  machineLocations: Record<
+    string,
+    { locations: string[]; details?: string[] }
+  >;
+};
 const names = pokemonNames as string[];
 const spanishNames = pokemonNamesEs as Record<string, string>;
 
@@ -128,7 +152,10 @@ describe('datos de referencia generados', () => {
     expect(getMachineGameBySlug('pokemon-colosseum')?.machineVersionGroup).toBe(
       'colosseum'
     );
-    expect(MACHINE_GAMES.length).toBe(24);
+    expect(MACHINE_GAMES.length).toBe(25);
+    expect(ITEM_GAMES).toContain(COBBLEVERSE_GAME);
+    expect(getItemGameBySlug('cobbleverse')?.slug).toBe('cobbleverse');
+    expect(getMachineGameBySlug('cobbleverse')?.slug).toBe('cobbleverse');
   });
 
   it('incluye nombres de Pokémon en español', () => {
@@ -185,5 +212,41 @@ describe('datos de referencia generados', () => {
       machineLocationsData.versionGroups['scarlet-violet']?.tm01;
     expect(paldeaTm01?.locations.join(' ')).toMatch(/East Province/);
     expect(versionsData.names.red).toBe('Rojo');
+
+    // Nombres de zona traducidos al español.
+    const potionNames = (potion?.acquisitions ?? [])
+      .filter((entry) => entry.versionGroups.includes('red-blue'))
+      .map((entry) => entry.location);
+    expect(potionNames).toContain('Ciudad Verde');
+
+    // Leyendas: Arceus no tiene MT, pero sí 61 movimientos de Move Shop.
+    const arceusTutor = Object.entries(learnsetsData.learnsets).filter(
+      ([, perVersion]) =>
+        (perVersion['legends-arceus']?.tutor?.length ?? 0) > 0
+    );
+    expect(arceusTutor).toHaveLength(61);
+    expect(machinesData.versionGroups['legends-arceus']).toBeUndefined();
+  });
+
+  it('integra Cobbleverse (Cobblemon 1.8.4): MT, recetas y objetos', () => {
+    expect(cobbleverse.machines).toHaveLength(334);
+    const thunderbolt = cobbleverse.machines.find(
+      (machine) => machine.move.slug === 'thunderbolt'
+    );
+    expect(thunderbolt?.compatible).toContain(25);
+    expect(cobbleverse.machineLocations['tm-thunderbolt']?.details?.join(' ')).toMatch(
+      /Receta:/
+    );
+    expect(
+      cobbleverse.machineLocations['tm-thunderbolt']?.details?.join(' ')
+    ).toMatch(/desbloquea/i);
+    expect(cobbleverse.items.some((item) => item.slug === 'ancient-azure-ball')).toBe(
+      true
+    );
+    expect(
+      cobbleverse.itemLocations['potion']?.acquisitions?.some((entry) =>
+        entry.versionGroups.includes('cobbleverse')
+      )
+    ).toBe(true);
   });
 });

@@ -193,3 +193,46 @@ test('el autocompletado global encuentra movimientos y nombres en español', asy
     page.getByRole('option', { name: /Terremoto/ }).first()
   ).toBeVisible();
 });
+
+test('Leyendas: Arceus muestra el Move Shop en lugar de MT', async ({
+  page,
+}) => {
+  await page.goto('/mt/legends-arceus');
+  await expect(
+    page.getByRole('heading', { name: 'Move Shop de Leyendas: Arceus' })
+  ).toBeVisible();
+  await expect(page.getByText(/no tiene MT ni MO/)).toBeVisible();
+  await page.locator('#move-shop-search').fill('Rayo');
+  const rayCard = page.locator('#move-shop-thunderbolt');
+  await expect(rayCard).toBeVisible();
+  await expect(
+    rayCard.getByRole('heading', { name: 'Rayo', exact: true })
+  ).toBeVisible();
+  await rayCard.getByRole('button', { name: 'Ver compatibles' }).click();
+  await expect(rayCard.locator('a[href="/pokedex/25"]').first()).toBeVisible();
+});
+
+test('Cobbleverse tiene MT con recetas y objetos propios', async ({
+  page,
+}) => {
+  await page.goto('/mt/cobbleverse');
+  await expect(
+    page.getByRole('heading', { name: 'MT, MO y DT de Cobbleverse' })
+  ).toBeVisible();
+  await page.locator('#machine-search').fill('Rayo');
+  const card = page.locator('#machine-tm-thunderbolt');
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/Máquina de MT/)).toBeVisible();
+  await expect(card.getByText(/Receta:/)).toBeVisible();
+
+  await page.goto('/objetos?juego=cobbleverse&q=Azur');
+  await expect(
+    page.getByRole('heading', { name: 'Azur Ball antigua' })
+  ).toBeVisible();
+  await page.getByRole('heading', { name: 'Azur Ball antigua' }).click();
+  await expect(page).toHaveURL(/\/objetos\/ancient-azure-ball$/);
+  await expect(
+    page.getByRole('heading', { name: 'Dónde encontrarlo' })
+  ).toBeVisible();
+  await expect(page.getByText(/Mesa de trabajo/).first()).toBeVisible();
+});

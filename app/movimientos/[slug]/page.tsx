@@ -6,7 +6,7 @@ import MoveLearnersPanel from '@/components/MoveLearnersPanel';
 import { getTypeLabel, TYPE_COLORS } from '@/lib/pokemon';
 import {
   MAIN_GAMES,
-  getItemGameBySlug,
+  getMachineGameBySlug,
   getVersionGroupLabel,
 } from '@/lib/reference-games';
 import { DAMAGE_CLASS_LABELS } from '@/lib/reference';
@@ -51,19 +51,22 @@ export default async function MoveDetailPage({
 
   const availableSlugs = getGamesForMove(move.slug);
   const availableGames = availableSlugs
-    .map((gameSlug) => getItemGameBySlug(gameSlug))
+    .map((gameSlug) => getMachineGameBySlug(gameSlug))
     .filter((game): game is NonNullable<typeof game> => Boolean(game));
 
   const rawGame = Array.isArray(query.juego) ? query.juego[0] : query.juego;
-  const requestedGame = rawGame ? getItemGameBySlug(rawGame) : undefined;
+  const requestedGame = rawGame ? getMachineGameBySlug(rawGame) : undefined;
+  const availableMainGames = availableGames.filter((game) => game.isMainSeries);
   const initialGame =
     requestedGame &&
     (availableGames.length === 0 ||
       availableGames.some((game) => game.slug === requestedGame.slug))
       ? requestedGame
-      : availableGames.length > 0
-        ? availableGames[availableGames.length - 1]
-        : MAIN_GAMES[MAIN_GAMES.length - 1];
+      : availableMainGames.length > 0
+        ? availableMainGames[availableMainGames.length - 1]
+        : availableGames.length > 0
+          ? availableGames[availableGames.length - 1]
+          : MAIN_GAMES[MAIN_GAMES.length - 1];
 
   const optionGames =
     availableGames.length > 0

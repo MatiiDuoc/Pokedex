@@ -132,10 +132,12 @@ export default function MoveLearnersPanel({
     return [...set].sort((a, b) => a - b);
   }, [data.machine]);
 
+  const tutorLabel =
+    data.game.slug === 'legends-arceus' ? 'Move Shop' : 'Tutor';
   const tabs: Array<{ id: LearnerTab; label: string; count: number }> = [
     { id: 'machine', label: 'MT / MO / DT', count: machinePokemon.length },
     { id: 'levelUp', label: 'Por nivel', count: levelUpByPokemon.length },
-    { id: 'tutor', label: 'Tutor', count: data.tutor.length },
+    { id: 'tutor', label: tutorLabel, count: data.tutor.length },
     { id: 'egg', label: 'Huevo', count: data.egg.length },
   ];
 
@@ -294,8 +296,12 @@ export default function MoveLearnersPanel({
             return (
               <p className="mt-4 rounded-xl bg-gray-50 p-5 text-sm text-gray-600">
                 No hay Pokémon que aprendan {moveName}{' '}
-                {tab === 'tutor' ? 'por tutor' : 'por huevo'} en{' '}
-                {data.game.shortTitle}.
+                {tab === 'tutor'
+                  ? data.game.slug === 'legends-arceus'
+                    ? 'en el Move Shop'
+                    : 'por tutor'
+                  : 'por huevo'}{' '}
+                en {data.game.shortTitle}.
               </p>
             );
           }

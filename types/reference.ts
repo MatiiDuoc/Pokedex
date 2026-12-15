@@ -327,3 +327,17 @@ export interface MoveLearnersData {
   tutor: number[];
   egg: number[];
 }
+
+export interface MoveShopMove {
+  slug: string;
+  name: string;
+  nameEn: string;
+  type: string;
+  damageClass: string;
+  power: number | null;
+  accuracy: number | null;
+  pp: number | null;
+  description: string;
+  descriptionLanguage: ReferenceLanguage;
+  compatible: number[];
+}

@@ -96,10 +96,10 @@ export default function RootLayout({
             </p>
             <p className="mt-1">
               Datos de Pokémon: PokeAPI. Ubicaciones de objetos: PokeDB.
-              Ubicaciones de MT/MO/DT: Bulbapedia (CC BY-NC-SA 2.5). Spawns de
-              Cobbleverse: Cobblemon 1.8.4 (MPL-2.0). Insignias de Cobbleverse:
-              LUMYVERSE (CC BY-NC-ND 4.0). Guías elaboradas a partir de la
-              información pública de los juegos.
+              Ubicaciones de MT/MO/DT: Bulbapedia (CC BY-NC-SA 2.5). Datos de
+              Cobbleverse (spawns, MT y objetos): Cobblemon 1.8.4 (MPL-2.0).
+              Insignias de Cobbleverse: LUMYVERSE (CC BY-NC-ND 4.0). Guías
+              elaboradas a partir de la información pública de los juegos.
             </p>
           </footer>
           <PokemonTeam />

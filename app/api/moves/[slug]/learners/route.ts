@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getItemGameBySlug } from '@/lib/reference-games';
+import { getMachineGameBySlug } from '@/lib/reference-games';
 import { getMoveBySlug, getMoveLearners } from '@/services/referenceData';
 
 export const runtime = 'nodejs';
@@ -28,7 +28,7 @@ export async function GET(
   if (!gameSlug) {
     return NextResponse.json({ error: 'Falta el juego' }, { status: 400 });
   }
-  const game = getItemGameBySlug(gameSlug);
+  const game = getMachineGameBySlug(gameSlug);
   if (!game) {
     return NextResponse.json({ error: 'Juego inválido' }, { status: 404 });
   }

@@ -6,7 +6,10 @@ import {
   MACHINE_KIND_DESCRIPTIONS,
   MACHINE_KIND_LABELS,
 } from '@/lib/reference';
-import { getMachineGameSummaries } from '@/services/referenceData';
+import {
+  getLegendsArceusMoveShopMoves,
+  getMachineGameSummaries,
+} from '@/services/referenceData';
 
 export const revalidate = 604800;
 
@@ -19,6 +22,7 @@ export const metadata: Metadata = {
 
 export default function MachinesIndexPage() {
   const summaries = getMachineGameSummaries();
+  const moveShopCount = getLegendsArceusMoveShopMoves().length;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 px-4 py-10">
@@ -106,9 +110,11 @@ export default function MachinesIndexPage() {
                     </p>
                     <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-red-600">
                       <Search className="h-3.5 w-3.5" />
-                      {machineCount > 0
-                        ? `${machineCount} máquinas · ver compatibles →`
-                        : 'Ver información del juego →'}
+                      {game.slug === 'legends-arceus'
+                        ? `Sin MT · Move Shop (${moveShopCount} movimientos) →`
+                        : machineCount > 0
+                          ? `${machineCount} máquinas · ver compatibles →`
+                          : 'Ver información del juego →'}
                     </p>
                   </div>
                 </Link>

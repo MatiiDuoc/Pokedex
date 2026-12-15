@@ -59,28 +59,50 @@ const spinOffGames = games.filter(
   (game) => (game.category ?? 'main') === 'spin-off'
 );
 
-export const MACHINE_GAMES: ReferenceGame[] = [
-  ...MAIN_GAMES,
-  ...spinOffGames
-    .filter((game) => game.slug in SPIN_OFF_VERSION_GROUPS)
-    .map((game): ReferenceGame => {
-      const versionGroup = SPIN_OFF_VERSION_GROUPS[game.slug];
-      return {
-        slug: game.slug,
-        title: game.title,
-        shortTitle: game.shortTitle,
-        generation: game.generation,
-        region: game.region,
-        releaseYear: game.releaseYear,
-        versionGroup,
-        itemVersionGroups: [],
-        machineVersionGroup: versionGroup,
-        isMainSeries: false,
-      };
-    }),
-].sort((a, b) => a.releaseYear - b.releaseYear || a.title.localeCompare(b.title, 'es'));
+const cobbleverseGuide = games.find((game) => game.slug === 'cobbleverse');
 
-const itemGamesBySlug = new Map(MAIN_GAMES.map((game) => [game.slug, game]));
+export const COBBLEVERSE_GAME: ReferenceGame = {
+  slug: 'cobbleverse',
+  title: cobbleverseGuide?.title ?? 'Cobbleverse',
+  shortTitle: cobbleverseGuide?.shortTitle ?? 'Cobbleverse',
+  generation: cobbleverseGuide?.generation ?? 9,
+  region: cobbleverseGuide?.region ?? 'Minecraft',
+  releaseYear: cobbleverseGuide?.releaseYear ?? 2025,
+  versionGroup: 'cobbleverse',
+  itemVersionGroups: ['cobbleverse'],
+  machineVersionGroup: 'cobbleverse',
+  isMainSeries: false,
+};
+
+export const MACHINE_GAMES: ReferenceGame[] = [
+  ...[
+    ...MAIN_GAMES,
+    ...spinOffGames
+      .filter((game) => game.slug in SPIN_OFF_VERSION_GROUPS)
+      .map((game): ReferenceGame => {
+        const versionGroup = SPIN_OFF_VERSION_GROUPS[game.slug];
+        return {
+          slug: game.slug,
+          title: game.title,
+          shortTitle: game.shortTitle,
+          generation: game.generation,
+          region: game.region,
+          releaseYear: game.releaseYear,
+          versionGroup,
+          itemVersionGroups: [],
+          machineVersionGroup: versionGroup,
+          isMainSeries: false,
+        };
+      }),
+  ].sort(
+    (a, b) => a.releaseYear - b.releaseYear || a.title.localeCompare(b.title, 'es')
+  ),
+  COBBLEVERSE_GAME,
+];
+
+export const ITEM_GAMES: ReferenceGame[] = [...MAIN_GAMES, COBBLEVERSE_GAME];
+
+const itemGamesBySlug = new Map(ITEM_GAMES.map((game) => [game.slug, game]));
 const machineGamesBySlug = new Map(
   MACHINE_GAMES.map((game) => [game.slug, game])
 );
@@ -135,7 +157,7 @@ export function getMachineGameSlugsForVersionGroup(
   ).map((game) => game.slug);
 }
 
-export const ITEM_GAME_OPTIONS = MAIN_GAMES.map((game) => ({
+export const ITEM_GAME_OPTIONS = ITEM_GAMES.map((game) => ({
   slug: game.slug,
   label: game.shortTitle,
   generation: game.generation,

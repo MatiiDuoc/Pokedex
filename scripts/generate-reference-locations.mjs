@@ -336,10 +336,23 @@ function parseTemplates(wt) {
   return result;
 }
 
+function translateLocationPhrase(line) {
+  return line
+    .replace(/^Prize for defeating (.+)$/i, 'Premio por derrotar a $1')
+    .replace(/\bPrize for defeating\b/gi, 'Premio por derrotar a')
+    .replace(/^Clear (.+)$/i, 'Completa $1')
+    .replace(/^Talk to (.+)$/i, 'Habla con $1')
+    .replace(/\bArea (\d+)\b/g, 'Área $1')
+    .replace(/\bRound (\d+)\b/g, 'Ronda $1')
+    .replace(/\(Purchase\)/g, '(Compra)')
+    .replace(/\bfrom (.+)$/i, 'de $1');
+}
+
 function cleanLocationLines(cell) {
   return cleanWikiMarkup(cell)
     .split('\n')
     .map((line) => line.replace(/^[,;·\s]+|[,;·\s]+$/g, '').trim())
+    .map(translateLocationPhrase)
     .filter(Boolean);
 }
 
@@ -758,6 +771,210 @@ const areaById = new Map(
   components.location_areas.map((row) => [row.identifier, row])
 );
 
+const AREA_NAME_ES = {
+  'ancient-retreat': 'Refugio Antiguo',
+  'apple-hills': 'Colinas Manzana',
+  'area-zero-underdepths': 'Sima del Área Cero',
+  'battle-frontier-hoenn': 'Frente Batalla (Hoenn)',
+  'battle-frontier-johto': 'Frente Batalla (Johto)',
+  'battle-frontier-sinnoh': 'Frente Batalla (Sinnoh)',
+  'battle-park-sinnoh': 'Parque Batalla (Sinnoh)',
+  'battle-subway': 'Metro Batalla',
+  'battle-tower-galar': 'Torre Batalla (Galar)',
+  'battle-tower-hoenn': 'Torre Batalla (Hoenn)',
+  'berry-fields-kalos': 'Campos de Bayas (Kalos)',
+  'black-city': 'Ciudad Negra',
+  'canyon-biome': 'Bioma Cañón',
+  'casseroya-lake': 'Lago Casseroya',
+  'chargestone-cavern': 'Cueva Electrorroca',
+  'coastal-biome': 'Bioma Costero',
+  'coastal-plaza': 'Explanada Costera',
+  'cobalt-coastlands': 'Costa Cobalto',
+  'contest-hall': 'Salón de Concursos',
+  'crystal-pool': 'Estanque Cristalino',
+  'devon-corporation': 'Corporación Devon',
+  'dreaded-den': 'Guarida Temida',
+  entralink: 'Entralink',
+  'entree-forest': 'Bosque Entrée',
+  'festival-plaza': 'Plaza Festival',
+  'fight-area': 'Zona de Combate',
+  'fighting-dojo': 'Dojo de Lucha',
+  'hall-of-origin': 'Sala del Origen',
+  'hotel-grand-lake': 'Hotel Gran Lago',
+  'hyperspace-zone-4-star': 'Zona Hiperespacial (4★)',
+  'hyperspace-zone-5-star': 'Zona Hiperespacial (5★)',
+  'dream-world-icy-cave': 'Cueva Helada (Mundo Onírico)',
+  'infernal-pass': 'Paso Infernal',
+  'join-avenue': 'Avenida Unión',
+  'kitakami-hall': 'Sala Kitakami',
+  'lacunosa-town': 'Ciudad Lacunosa',
+  'lake-valor-hisui': 'Lago Valor (Hisui)',
+  'lake-verity-hisui': 'Lago Verdad (Hisui)',
+  'lava-dome-sanctum': 'Santuario del Domo de Lava',
+  'mistralton-city': 'Ciudad Loza',
+  'mossfell-confluence': 'Confluencia Musgosa',
+  'mossui-town': 'Villa Musgo',
+  'mount-coronet': 'Monte Corona',
+  'mt-moon-square': 'Plaza Monte Moon',
+  'nature-preserve': 'Reserva Natural',
+  'nimbasa-city': 'Ciudad Mayólica',
+  'oni-mountain': 'Monte Oni',
+  'opelucid-city': 'Ciudad Caem',
+  'pal-park': 'Parque Pal',
+  'paradise-barrens': 'Páramo Paraíso',
+  'pikachu-valley': 'Valle Pikachu',
+  'pokeathlon-dome': 'Domo Pokéathlon',
+  'pokemon-league-kalos': 'Liga Pokémon (Kalos)',
+  'pokemon-league-sinnoh': 'Liga Pokémon (Sinnoh)',
+  'pokemon-mansion-kanto': 'Mansión Pokémon (Kanto)',
+  'pokemon-mansion-sinnoh': 'Mansión Pokémon (Sinnoh)',
+  'pokemon-network-center': 'Centro de Red Pokémon',
+  'pokemon-world-tournament': 'Torneo Mundial Pokémon',
+  'pokestar-studios': 'Estudios Pokéstar',
+  'polar-biome': 'Bioma Polar',
+  'professor-oaks-laboratory': 'Laboratorio del Profesor Oak',
+  'revelers-road': 'Camino de los Fiesteros',
+  'safari-zone-hoenn': 'Zona Safari (Hoenn)',
+  'safari-zone-kanto': 'Zona Safari (Kanto)',
+  'safari-zone-kanto-area-3': 'Zona Safari (Kanto - Área 3)',
+  'savanna-biome': 'Bioma Sabana',
+  'schedar-squads-base': 'Base del Escuadrón Schedar',
+  'sea-cottage': 'Cabaña del Mar',
+  'shady-house': 'Casa Sombría',
+  'shopping-mall-nine': 'Centro Comercial Nueve',
+  'six-island': 'Isla Sexta',
+  'solaceon-ruins-sinnoh': 'Ruinas Sosiego',
+  'spacious-cave': 'Cueva Espaciosa',
+  'timeless-woods': 'Bosque Intemporal',
+  'trick-house': 'Casa Truco',
+  'two-island': 'Isla Segunda',
+  underground: 'Subsuelo',
+  'underground-path-kanto-routes-5-6': 'Paso Subterráneo (Kanto - Rutas 5-6)',
+  'underground-path-kanto-routes-7-8': 'Paso Subterráneo (Kanto - Rutas 7-8)',
+  'unknown-dungeon-kalos': 'Mazmorra Desconocida (Kalos)',
+  'victory-road-kalos': 'Calle Victoria (Kalos)',
+  'victory-road-kanto': 'Calle Victoria (Kanto)',
+  'victory-road-sinnoh': 'Calle Victoria (Sinnoh)',
+  'victory-road-unova-b2w2': 'Calle Victoria (Unova N2/B2)',
+  'white-forest': 'Bosque Blanco',
+  'wistful-fields': 'Campos Nostálgicos',
+};
+
+const REGION_ES = {
+  Kanto: 'Kanto',
+  Johto: 'Johto',
+  Hoenn: 'Hoenn',
+  Sinnoh: 'Sinnoh',
+  Unova: 'Unova',
+  Kalos: 'Kalos',
+  Alola: 'Alola',
+  Galar: 'Galar',
+  Paldea: 'Paldea',
+  Hisui: 'Hisui',
+};
+
+const AREA_NUMBER_ES = {
+  One: 'Uno',
+  Two: 'Dos',
+  Three: 'Tres',
+  Four: 'Cuatro',
+  Five: 'Cinco',
+  Six: 'Seis',
+};
+
+const DIRECTION_ES = {
+  North: 'Norte',
+  South: 'Sur',
+  East: 'Este',
+  West: 'Oeste',
+};
+
+function translateAreaName(name) {
+  if (!name) return '';
+
+  let match = /^(Alola|Kalos|Unova) Route 0?(\d+)$/.exec(name);
+  if (match) {
+    return `Ruta ${Number.parseInt(match[2], 10)} (${REGION_ES[match[1]]})`;
+  }
+
+  match = /^Route 0?(\d+) - (\w+)$/.exec(name);
+  if (match) {
+    return `Ruta ${Number.parseInt(match[1], 10)} (${
+      REGION_ES[match[2]] ?? match[2]
+    })`;
+  }
+
+  match = /^Route 0?(\d+) \(([^)]+)\)$/.exec(name);
+  if (match) {
+    const region = match[2]
+      .replace('B2W2', 'N2/B2')
+      .replace('Kanto', 'Kanto')
+      .replace('Sinnoh', 'Sinnoh')
+      .replace('Johto', 'Johto')
+      .replace('Unova', 'Unova');
+    return `Ruta ${Number.parseInt(match[1], 10)} (${region})`;
+  }
+
+  match = /^(North|South|East|West) Province(?: \((Area \w+)\)| (Area \w+))$/.exec(
+    name
+  );
+  if (match) {
+    const areaKey = (match[2] ?? match[3]).replace('Area ', '');
+    return `Provincia ${DIRECTION_ES[match[1]]} (Área ${
+      AREA_NUMBER_ES[areaKey] ?? areaKey
+    })`;
+  }
+
+  match = /^(.+) Biome$/.exec(name);
+  if (match) {
+    return `Bioma ${match[1]}`;
+  }
+
+  match = /^Safari Zone \(([^)]+)\)$/.exec(name);
+  if (match) {
+    return `Zona Safari (${match[1].replace(/Area (\d+)/g, 'Área $1')})`;
+  }
+
+  const prefixMap = [
+    ['Victory Road', 'Calle Victoria'],
+    ['Pokémon League', 'Liga Pokémon'],
+    ['Pokémon Mansion', 'Mansión Pokémon'],
+    ['Battle Frontier', 'Frente Batalla'],
+    ['Battle Tower', 'Torre Batalla'],
+    ['Battle Park', 'Parque Batalla'],
+    ['Unknown Dungeon', 'Mazmorra Desconocida'],
+  ];
+  for (const [english, spanish] of prefixMap) {
+    if (name.startsWith(`${english} (`)) {
+      return name.replace(english, spanish);
+    }
+  }
+
+  match = /^Underground Path \(Kanto - Routes (\d+)-(\d+)\)$/.exec(name);
+  if (match) {
+    return `Paso Subterráneo (Kanto - Rutas ${match[1]}-${match[2]})`;
+  }
+
+  return AREA_NAME_ES[name.toLowerCase().replace(/\s+/g, '-')] ?? name;
+}
+
+function wikiCandidates(identifier) {
+  const candidates = new Set([identifier]);
+  const routeMatch = /^(.*route)-0*(\d+)$/.exec(identifier);
+  if (routeMatch) candidates.add(`${routeMatch[1]}-${routeMatch[2]}`);
+
+  const routeSuffix = /^route-0*(\d+)-(kanto|johto|hoenn|sinnoh|unova|kalos|alola|galar)$/.exec(
+    identifier
+  );
+  if (routeSuffix) {
+    const [, number, region] = routeSuffix;
+    candidates.add(`${region}-route-${number}`);
+    candidates.add(`${region}-sea-route-${number}`);
+    candidates.add(`${region}-sea-route-0${number}`);
+  }
+  return candidates;
+}
+
 function getLocalizedAreaName(areaIdentifier) {
   if (!areaIdentifier) return null;
   const area = areaById.get(areaIdentifier);
@@ -765,12 +982,14 @@ function getLocalizedAreaName(areaIdentifier) {
     return humanizeIdentifier(areaIdentifier.replace(/-/g, ' '));
   }
   const base = area.location_identifier;
-  return (
-    pdbLocationNameEs.get(base) ??
-    wikiLocationNamesEs[base] ??
-    wikiLocationNamesEs[areaIdentifier] ??
-    area.name
-  );
+  if (pdbLocationNameEs.has(base)) return pdbLocationNameEs.get(base);
+  for (const candidate of [
+    ...wikiCandidates(base),
+    ...wikiCandidates(areaIdentifier),
+  ]) {
+    if (wikiLocationNamesEs[candidate]) return wikiLocationNamesEs[candidate];
+  }
+  return translateAreaName(area.name);
 }
 
 const pdbVersionToGroup = new Map(

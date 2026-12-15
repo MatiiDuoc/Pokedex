@@ -59,10 +59,12 @@ export default function PokemonMovesPanel({
     }
   };
 
+  const tutorLabel =
+    data.game.slug === 'legends-arceus' ? 'Move Shop' : 'Tutor';
   const tabs: Array<{ id: MoveTab; label: string; count: number }> = [
     { id: 'machine', label: 'MT / MO / DT', count: data.machine.length },
     { id: 'levelUp', label: 'Por nivel', count: data.levelUp.length },
-    { id: 'tutor', label: 'Tutor', count: data.tutor.length },
+    { id: 'tutor', label: tutorLabel, count: data.tutor.length },
     { id: 'egg', label: 'Huevo', count: data.egg.length },
   ];
 
@@ -225,7 +227,12 @@ export default function PokemonMovesPanel({
                 </div>
               ) : (
                 <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
-                  No hay movimientos de {tab === 'tutor' ? 'tutor' : 'huevo'}{' '}
+                  No hay movimientos de{' '}
+                  {tab === 'tutor'
+                    ? data.game.slug === 'legends-arceus'
+                      ? 'Move Shop'
+                      : 'tutor'
+                    : 'huevo'}{' '}
                   registrados en {data.game.shortTitle}.
                 </p>
               );

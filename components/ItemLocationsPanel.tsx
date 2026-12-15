@@ -65,9 +65,16 @@ function AcquisitionCard({ entry }: { entry: AcquisitionEntry }) {
         {entry.location ?? 'Sin ubicación concreta'}
       </p>
       {entry.detail && (
-        <p className="mt-1 text-xs leading-relaxed text-gray-600">
-          {entry.detail}
-        </p>
+        <details className="mt-1.5">
+          <summary className="cursor-pointer text-[11px] font-bold text-amber-700 hover:text-amber-900">
+            {entry.location
+              ? 'Ver detalle adicional (fuente en inglés)'
+              : 'Ver cómo obtenerlo (fuente en inglés)'}
+          </summary>
+          <p className="mt-1 text-xs leading-relaxed text-gray-600">
+            {entry.detail}
+          </p>
+        </details>
       )}
       {(entry.unlock || entry.notes || entry.badge || entry.probability) && (
         <div className="mt-1.5 space-y-0.5 text-[11px] text-gray-500">
@@ -238,9 +245,9 @@ export default function ItemLocationsPanel({
       </div>
 
       <p className="mt-4 text-[11px] leading-relaxed text-gray-400">
-        Ubicaciones de objetos según PokeDB; algunas indicaciones detalladas
-        pueden aparecer en inglés. Las zonas de Pokémon salvajes se cruzan con
-        los encuentros de PokeAPI.
+        Ubicaciones de objetos según PokeDB (los nombres de zona están
+        traducidos; el detalle ampliado se conserva en su idioma original). Las
+        zonas de Pokémon salvajes se cruzan con los encuentros de PokeAPI.
       </p>
     </section>
   );

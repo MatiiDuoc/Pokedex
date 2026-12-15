@@ -42,16 +42,21 @@ checklists por juego, guías paso a paso y visor 3D.
   buscar por número, movimiento o nombre de Pokémon (por ejemplo, escribir
   «Pikachu» muestra las MT que puede aprender) y filtrar por tipo o clase.
   La lista de compatibles se carga bajo demanda y las máquinas se paginan para
-  aligerar la página. Incluye Colosseum y XD, y un aviso para Leyendas: Arceus,
-  sin máquinas en PokeAPI.
+  aligerar la página. Incluye Colosseum, XD y **Cobbleverse** (334 MT de
+  Cobblemon 1.8.4 con receta y método de desbloqueo). **Leyendas: Arceus** no
+  tiene MT/MO: su página muestra el **Move Shop** del Training Grounds con los
+  61 movimientos por tutor y sus Pokémon compatibles.
 - **Objetos del juego** (`/objetos` y `/objetos/[slug]`): catálogo con efecto,
   categoría, bolsa, precio, potencia de lanzamiento, generaciones disponibles,
   descripción por juego y juegos en los que aparece. Cada objeto incluye un
   apartado **Dónde encontrarlo** por juego (zonas del mundo, tiendas, regalos,
   bayas, incursiones, etc.), Pokémon salvajes que lo llevan con su
   probabilidad y zonas de encuentro, y las evoluciones o cambios de forma que
-  permite. Se puede filtrar por juego, categoría o texto, y las páginas de guía
-  enlazan a las MT/MO y a los objetos de ese juego.
+  permite. Los nombres de zona aparecen en español y el detalle ampliado en
+  inglés de PokeDB queda plegado bajo demanda. Incluye los objetos de
+  **Cobbleverse** (recetas, drops de Pokémon y evoluciones de Cobblemon 1.8.4).
+  Se puede filtrar por juego, categoría o texto, y las páginas de guía enlazan
+  a las MT/MO y a los objetos de ese juego.
 - **Enciclopedia de movimientos** (`/movimientos` y `/movimientos/[slug]`):
   buscador de más de 900 movimientos con filtros por tipo, categoría y
   generación. Cada ficha muestra potencia, precisión, PP, prioridad, efecto,
@@ -415,6 +420,7 @@ npm run data:items           # data/reference/items.json
 npm run data:machines        # data/reference/machines.json
 npm run data:reference-moves # data/reference/moves.json + move-learnsets.json
 npm run data:locations       # ubicaciones de objetos y MT/MO/DT + versions.json
+npm run data:reference-cobbleverse # Cobbleverse: MT, recetas, objetos y drops
 npm run data:reference       # ejecuta todos los generadores anteriores
 ```
 
@@ -444,6 +450,13 @@ npm run data:reference       # ejecuta todos los generadores anteriores
   (CC BY-NC-SA 2.5) con respaldo de PokeDB.
 - `versions.json` — nombres en español de las versiones para mostrar los
   Pokémon salvajes que llevan cada objeto.
+- `cobbleverse.json` — datos extraídos del JAR oficial de Cobblemon 1.8.4
+  (MPL-2.0): 334 MT con receta y desbloqueo, objetos nuevos, recetas de
+  crafteo, drops de Pokémon y evoluciones. Se integra en `/mt/cobbleverse` y
+  `/objetos?juego=cobbleverse`.
+- `moves.json` y `move-learnsets.json` incluyen también los movimientos por
+  tutor de Leyendas: Arceus, que alimentan el **Move Shop** de
+  `/mt/legends-arceus`.
 
 `services/referenceData.ts` carga estos JSON en el servidor y expone las
 consultas de búsqueda, filtros por juego, fichas y aprendices. `lib/reference.ts`
