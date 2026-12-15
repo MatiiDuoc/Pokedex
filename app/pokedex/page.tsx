@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import PokedexExplorer from '@/components/PokedexExplorer';
+import { getAbilityFilterOptions } from '@/services/abilityOptions';
 import { getPokemonIndex } from '@/services/pokedexIndex';
 
 export const revalidate = 604800;
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
 
 export default async function PokedexPage() {
   const pokemon = await getPokemonIndex();
+  const abilityOptions = getAbilityFilterOptions();
 
-  return <PokedexExplorer pokemon={pokemon} />;
+  return (
+    <PokedexExplorer pokemon={pokemon} abilityOptions={abilityOptions} />
+  );
 }

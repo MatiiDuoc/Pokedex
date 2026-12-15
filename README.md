@@ -11,8 +11,9 @@ checklists por juego, guías paso a paso y visor 3D.
   juego, legendarios destacados y resumen del equipo.
 - **Pokédex Nacional** con las 1025 especies, búsqueda por nombre/número,
   filtros por generación, tipo, categoría especial (legendario, mítico,
-  ultraente), habilidad y estadística mínima, y **modo shiny** para ver la
-  versión shiny de todos los Pokémon.
+  ultraente), habilidad (todas las habilidades en español, con enlace a su
+  ficha) y estadística mínima, y **modo shiny** para ver la versión shiny de
+  todos los Pokémon.
 - **Página de detalle por Pokémon** (`/pokedex/[id]`) con artwork shiny,
   estadísticas, habilidades, entrada de la Pokédex, cadena de evolución,
   debilidades/resistencias, zonas de encuentro por versión, visor 3D, captura y
@@ -110,8 +111,11 @@ checklists por juego, guías paso a paso y visor 3D.
   desde el equipo de cada juego, con temas oscuro, claro y shiny.
 - **Legendarios y míticos** identificados con badges y filtros, incluyendo
   ultraentes y las especies de todas las generaciones.
-- **Navegación móvil** con barra inferior, iconos Lucide, skeletons de carga,
-  microinteracciones y respeto a `prefers-reduced-motion`.
+- **Navegación móvil** con barra inferior y **menú lateral** desplegable que
+  incluye acceso directo a Habilidades, MT/MO/DT y Objetos, además de iconos
+  Lucide, skeletons de carga, microinteracciones y respeto a
+  `prefers-reduced-motion`. En escritorio las tres secciones de referencia
+  están siempre visibles en la barra superior.
 - **22 guías de juegos principales** desde la Generación I hasta la IX,
   incluyendo remakes y DLC.
 - **15 guías de spin-offs**: Mystery Dungeon, Ranger, Colosseum, XD, Snap,

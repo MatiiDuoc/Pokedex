@@ -65,3 +65,51 @@ test('el autocompletado global encuentra habilidades', async ({ page }) => {
   await option.click();
   await expect(page).toHaveURL(/\/habilidades\/intimidate$/);
 });
+
+test('la navegación principal enlaza a habilidades, MT/MO y objetos', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Navegación principal' });
+  await expect(
+    nav.getByRole('link', { name: 'Habilidades', exact: true })
+  ).toBeVisible();
+  await expect(
+    nav.getByRole('link', { name: 'MT/MO', exact: true })
+  ).toBeVisible();
+  await expect(
+    nav.getByRole('link', { name: 'Objetos', exact: true })
+  ).toBeVisible();
+  await nav.getByRole('link', { name: 'Habilidades', exact: true }).click();
+  await expect(page).toHaveURL(/\/habilidades$/);
+});
+
+test('el menú lateral móvil muestra el enlace a habilidades', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Abrir menú' }).click();
+  const sidebar = page.getByRole('dialog', { name: 'Menú de navegación' });
+  await expect(sidebar).toBeVisible();
+  const abilitiesLink = sidebar
+    .getByRole('link', { name: /Habilidades/ })
+    .first();
+  await expect(abilitiesLink).toBeVisible();
+  await abilitiesLink.click();
+  await expect(page).toHaveURL(/\/habilidades$/);
+});
+
+test('el filtro de habilidades de la Pokédex incluye todas las habilidades', async ({
+  page,
+}) => {
+  await page.goto('/pokedex?ability=intimidate&adv=1');
+  await expect(page.locator('#advanced-ability')).toHaveValue('intimidate');
+  await expect(
+    page.locator('#advanced-ability option[value="intimidate"]')
+  ).toHaveText('Intimidación');
+  await expect(page.getByText('35 Pokémon encontrados')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Ver qué hace esta habilidad/ })
+  ).toHaveAttribute('href', '/habilidades/intimidate');
+});

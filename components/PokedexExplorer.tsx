@@ -44,29 +44,6 @@ import { isPokemonType } from '@/lib/type-chart';
 import { usePokemonFilters } from '@/lib/usePokemonFilters';
 import type { PokemonIndexEntry } from '@/types/pokemon';
 
-const ADVANCED_ABILITIES = [
-  'levitate',
-  'intimidate',
-  'protean',
-  'multiscale',
-  'huge-power',
-  'speed-boost',
-  'technician',
-  'adaptability',
-  'mold-breaker',
-  'magic-guard',
-  'wonder-guard',
-  'sturdy',
-  'regenerator',
-  'natural-cure',
-  'drought',
-  'drizzle',
-  'sand-stream',
-  'snow-warning',
-  'prankster',
-  'unaware',
-];
-
 const STAT_OPTIONS = [
   'hp',
   'attack',
@@ -88,13 +65,23 @@ const EXPLORER_SPECIES_OPTIONS = SPECIES_CATEGORY_OPTIONS.filter(
 const FIELD_CLASS =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400';
 
+interface AbilityOption {
+  slug: string;
+  label: string;
+  generation: number;
+}
+
 interface PokedexExplorerProps {
   pokemon: PokemonIndexEntry[];
+  abilityOptions: AbilityOption[];
 }
 
 const ITEMS_PER_PAGE = 60;
 
-export default function PokedexExplorer({ pokemon }: PokedexExplorerProps) {
+export default function PokedexExplorer({
+  pokemon,
+  abilityOptions,
+}: PokedexExplorerProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [generation, setGeneration] = useState('');
@@ -193,7 +180,9 @@ export default function PokedexExplorer({ pokemon }: PokedexExplorerProps) {
           : ''
       );
       setAbility(
-        ADVANCED_ABILITIES.includes(nextAbility) ? nextAbility : ''
+        abilityOptions.some((option) => option.slug === nextAbility)
+          ? nextAbility
+          : ''
       );
       setStat(
         STAT_OPTIONS.includes(nextStat as (typeof STAT_OPTIONS)[number])
@@ -234,7 +223,7 @@ export default function PokedexExplorer({ pokemon }: PokedexExplorerProps) {
       );
       setFiltersReady(true);
     }, 0);
-  }, []);
+  }, [abilityOptions]);
 
   const deferredQuery = useDeferredValue(normalizedQuery);
   const advancedFilters = useMemo<AdvancedPokemonFilters>(
@@ -808,12 +797,20 @@ export default function PokedexExplorer({ pokemon }: PokedexExplorerProps) {
                   className={FIELD_CLASS}
                 >
                   <option value="">Cualquier habilidad</option>
-                  {ADVANCED_ABILITIES.map((value) => (
-                    <option key={value} value={value}>
-                      {formatPokemonName(value)}
+                  {abilityOptions.map((option) => (
+                    <option key={option.slug} value={option.slug}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
+                <Link
+                  href={ability ? `/habilidades/${ability}` : '/habilidades'}
+                  className="mt-1 inline-block text-[11px] font-bold text-red-600 hover:text-red-700"
+                >
+                  {ability
+                    ? 'Ver qué hace esta habilidad →'
+                    : 'Ver todas las habilidades →'}
+                </Link>
               </div>
 
               <div>
@@ -932,6 +929,12 @@ export default function PokedexExplorer({ pokemon }: PokedexExplorerProps) {
               : `${filtered.length} Pokémon encontrados`}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/habilidades"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm transition hover:bg-gray-50"
+            >
+              <Sparkles className="h-4 w-4" /> Habilidades
+            </Link>
             <Link
               href="/comparar"
               className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm transition hover:bg-gray-50"
