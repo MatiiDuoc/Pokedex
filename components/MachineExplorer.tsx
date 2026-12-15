@@ -8,17 +8,15 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, MapPin, Search } from 'lucide-react';
 import {
   DAMAGE_CLASS_LABELS,
   MACHINE_KIND_LABELS,
   machineFieldsMatchQuery,
-  matchesMachineQuery,
   normalizeSearchText,
 } from '@/lib/reference';
 import {
   getPokemonDisplayName,
-  getPokemonSearchText,
   getPokemonSpriteUrl,
   getPokemonArtworkUrl,
 } from '@/lib/pokemon-names';
@@ -29,8 +27,8 @@ import {
 } from '@/lib/pokemon';
 import { POKEMON_TYPES } from '@/lib/type-chart';
 import type {
-  MachineEntry,
   MachineKind,
+  MachineListItem,
   ReferenceGame,
 } from '@/types/reference';
 
@@ -44,7 +42,7 @@ export interface MachineGameOption {
 interface MachineExplorerProps {
   game: ReferenceGame;
   games: MachineGameOption[];
-  machines: MachineEntry[];
+  machines: MachineListItem[];
 }
 
 const KIND_BADGE_COLORS: Record<MachineKind, string> = {
@@ -123,6 +121,17 @@ export default function MachineExplorer({
   const [kind, setKind] = useState<'all' | MachineKind>('all');
   const [type, setType] = useState('');
   const [openSlug, setOpenSlug] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const [compatBySlug, setCompatBySlug] = useState<Record<string, number[]>>({});
+  const [compatLoadingSlug, setCompatLoadingSlug] = useState<string | null>(
+    null
+  );
+  const [compatError, setCompatError] = useState('');
+  const [pokemonMatches, setPokemonMatches] = useState<{
+    query: string;
+    slugs: string[];
+  }>({ query: '', slugs: [] });
+
   const deferredQuery = useDeferredValue(query);
   const normalizedQuery = normalizeSearchText(deferredQuery);
 
@@ -139,20 +148,56 @@ export default function MachineExplorer({
     return POKEMON_TYPES.filter((item) => types.has(item));
   }, [machines]);
 
+  useEffect(() => {
+    if (normalizedQuery.length < 2) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/mt/${game.slug}?pokemon=${encodeURIComponent(
+            deferredQuery.trim()
+          )}`,
+          { signal: controller.signal }
+        );
+        if (!response.ok) throw new Error('Búsqueda no disponible');
+        const data = (await response.json()) as { slugs?: string[] };
+        setPokemonMatches({
+          query: normalizedQuery,
+          slugs: data.slugs ?? [],
+        });
+      } catch (error) {
+        if ((error as Error).name !== 'AbortError') {
+          setPokemonMatches({ query: normalizedQuery, slugs: [] });
+        }
+      }
+    }, 250);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [deferredQuery, game.slug, normalizedQuery]);
+
+  const activePokemonSlugs = useMemo(() => {
+    if (normalizedQuery.length < 2 || pokemonMatches.query !== normalizedQuery) {
+      return new Set<string>();
+    }
+    return new Set(pokemonMatches.slugs);
+  }, [normalizedQuery, pokemonMatches]);
+
+  const pokemonSearchPending =
+    normalizedQuery.length >= 2 && pokemonMatches.query !== normalizedQuery;
+
   const filteredMachines = useMemo(() => {
     return machines.filter((machine) => {
       if (kind !== 'all' && machine.kind !== kind) return false;
       if (type && machine.move.type !== type) return false;
-      return matchesMachineQuery(machine, normalizedQuery, getPokemonSearchText);
+      if (!normalizedQuery) return true;
+      return (
+        machineFieldsMatchQuery(machine, normalizedQuery) ||
+        activePokemonSlugs.has(machine.slug)
+      );
     });
-  }, [machines, kind, type, normalizedQuery]);
-
-  const exactFieldMatchCount = useMemo(() => {
-    if (!normalizedQuery) return 0;
-    return filteredMachines.filter((machine) =>
-      machineFieldsMatchQuery(machine, normalizedQuery)
-    ).length;
-  }, [filteredMachines, normalizedQuery]);
+  }, [machines, kind, type, normalizedQuery, activePokemonSlugs]);
 
   useEffect(() => {
     const applyHash = () => {
@@ -177,10 +222,45 @@ export default function MachineExplorer({
     return () => window.removeEventListener('hashchange', applyHash);
   }, [machines]);
 
+  useEffect(() => {
+    if (!openSlug) return;
+    if (Object.prototype.hasOwnProperty.call(compatBySlug, openSlug)) return;
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      setCompatLoadingSlug(openSlug);
+      setCompatError('');
+      try {
+        const response = await fetch(
+          `/api/mt/${game.slug}?maquina=${encodeURIComponent(openSlug)}`
+        );
+        if (!response.ok) throw new Error('No se pudieron cargar los compatibles');
+        const data = (await response.json()) as { compatible?: number[] };
+        if (!cancelled) {
+          setCompatBySlug((previous) => ({
+            ...previous,
+            [openSlug]: data.compatible ?? [],
+          }));
+        }
+      } catch {
+        if (!cancelled) {
+          setCompatError('No se pudieron cargar los Pokémon compatibles.');
+        }
+      } finally {
+        if (!cancelled) setCompatLoadingSlug(null);
+      }
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [openSlug, compatBySlug, game.slug]);
+
   const clearFilters = () => {
     setQuery('');
     setKind('all');
     setType('');
+    setVisibleCount(24);
   };
 
   return (
@@ -266,8 +346,11 @@ export default function MachineExplorer({
                 id="machine-search"
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Buscar por número, movimiento o Pokémon: MT01, Terremoto, Pikachu...`}
+                onChange={(event) => {
+              setQuery(event.target.value);
+              setVisibleCount(24);
+            }}
+                placeholder="Buscar por número, movimiento o Pokémon: MT01, Terremoto, Pikachu..."
                 className="w-full rounded-xl border border-gray-300 bg-white py-3 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
               />
             </div>
@@ -278,7 +361,10 @@ export default function MachineExplorer({
               <select
                 id="machine-type"
                 value={type}
-                onChange={(event) => setType(event.target.value)}
+                onChange={(event) => {
+                  setType(event.target.value);
+                  setVisibleCount(24);
+                }}
                 className="w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-900 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200 lg:w-48"
               >
                 <option value="">Todos los tipos</option>
@@ -292,7 +378,10 @@ export default function MachineExplorer({
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setKind('all')}
+                onClick={() => {
+                  setKind('all');
+                  setVisibleCount(24);
+                }}
                 className={`rounded-full px-3 py-2 text-xs font-bold transition ${
                   kind === 'all'
                     ? 'bg-gray-900 text-white'
@@ -305,7 +394,10 @@ export default function MachineExplorer({
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setKind(item)}
+                  onClick={() => {
+                    setKind(item);
+                    setVisibleCount(24);
+                  }}
                   className={`rounded-full px-3 py-2 text-xs font-bold transition ${
                     kind === item
                       ? 'bg-red-600 text-white'
@@ -325,9 +417,11 @@ export default function MachineExplorer({
               {normalizedQuery
                 ? ` para “${deferredQuery.trim()}”`
                 : ` en ${game.shortTitle}`}
-              {normalizedQuery && exactFieldMatchCount < filteredMachines.length
-                ? ' (incluye compatibilidad con Pokémon)'
-                : ''}
+              {normalizedQuery && pokemonSearchPending
+                ? ' · buscando también por Pokémon...'
+                : normalizedQuery && activePokemonSlugs.size > 0
+                  ? ' (incluye compatibilidad con Pokémon)'
+                  : ''}
             </p>
             {(query || kind !== 'all' || type) && (
               <button
@@ -341,9 +435,23 @@ export default function MachineExplorer({
           </div>
 
           {filteredMachines.length > 0 ? (
+            <>
             <div className="mt-4 space-y-4">
-              {filteredMachines.map((machine) => {
+              {filteredMachines
+                .slice(
+                  0,
+                  Math.max(
+                    visibleCount,
+                    openSlug
+                      ? filteredMachines.findIndex(
+                          (machine) => machine.slug === openSlug
+                        ) + 1
+                      : 0
+                  )
+                )
+                .map((machine) => {
                 const isOpen = openSlug === machine.slug;
+                const compatible = compatBySlug[machine.slug];
                 return (
                   <article
                     key={machine.slug}
@@ -414,11 +522,42 @@ export default function MachineExplorer({
                             </strong>
                           </span>
                         </div>
+
+                        <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50/70 p-3">
+                          <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-amber-800">
+                            <MapPin className="h-3.5 w-3.5" />
+                            Dónde encontrarlo en {game.shortTitle}
+                          </p>
+                          {machine.locations &&
+                          machine.locations.locations.length > 0 ? (
+                            <>
+                              <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-amber-950">
+                                {machine.locations.locations.map(
+                                  (location, index) => (
+                                    <li key={`${machine.slug}-loc-${index}`}>
+                                      • {location}
+                                    </li>
+                                  )
+                                )}
+                              </ul>
+                              {machine.locations.prices?.length ? (
+                                <p className="mt-1.5 text-[11px] font-semibold text-amber-800">
+                                  Precio: {machine.locations.prices.join(' · ')}
+                                </p>
+                              ) : null}
+                            </>
+                          ) : (
+                            <p className="mt-1.5 text-xs text-amber-900/75">
+                              No hay ubicaciones registradas para esta máquina
+                              en {game.shortTitle}.
+                            </p>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-none flex-col items-start gap-2 sm:items-end">
                         <span className="text-xs font-bold text-gray-500">
-                          {machine.compatible.length}{' '}
-                          {machine.compatible.length === 1
+                          {machine.compatibleCount}{' '}
+                          {machine.compatibleCount === 1
                             ? 'Pokémon compatible'
                             : 'Pokémon compatibles'}
                         </span>
@@ -454,13 +593,36 @@ export default function MachineExplorer({
                           {machine.code} · {machine.move.name} — Pokémon
                           compatibles
                         </h3>
-                        <CompatiblePokemonGrid ids={machine.compatible} />
+                        {compatError && compatLoadingSlug !== machine.slug ? (
+                          <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+                            {compatError}
+                          </p>
+                        ) : compatible ? (
+                          <CompatiblePokemonGrid ids={compatible} />
+                        ) : (
+                          <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm font-semibold text-gray-500">
+                            Cargando Pokémon compatibles...
+                          </p>
+                        )}
                       </div>
                     )}
                   </article>
                 );
               })}
             </div>
+            {filteredMachines.length > visibleCount && (
+              <div className="mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((count) => count + 24)}
+                  className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-red-600 shadow-sm transition hover:bg-red-50"
+                >
+                  Mostrar más máquinas (
+                  {filteredMachines.length - visibleCount} restantes)
+                </button>
+              </div>
+            )}
+            </>
           ) : (
             <p className="mt-4 rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600 shadow-sm">
               No hay MT, MO o DT que coincidan con los filtros en{' '}

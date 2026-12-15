@@ -12,6 +12,7 @@ import {
 import {
   getMachineGameSummaries,
   getMachinesForGame,
+  getMachinesForGameSlim,
 } from '@/services/referenceData';
 
 export const revalidate = 604800;
@@ -46,7 +47,8 @@ export default async function MachineGamePage({
   const game = getMachineGameBySlug(juego);
   if (!game) notFound();
 
-  const machines = getMachinesForGame(game);
+  const machineCount = getMachinesForGame(game).length;
+  const machines = getMachinesForGameSlim(game);
   const gameOptions: MachineGameOption[] = getMachineGameSummaries().map(
     (summary) => ({
       slug: summary.game.slug,
@@ -85,8 +87,8 @@ export default async function MachineGamePage({
               {game.title}
             </p>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-white/90">
-              {machines.length > 0
-                ? `Consulta las ${machines.length} máquinas de este juego, el movimiento que enseña cada una y todos los Pokémon compatibles. Escribe el nombre de un Pokémon para ver qué MT puede aprender.`
+              {machineCount > 0
+                ? `Consulta las ${machineCount} máquinas de este juego, dónde se consiguen, el movimiento que enseña cada una y todos los Pokémon compatibles. Escribe el nombre de un Pokémon para ver qué MT puede aprender.`
                 : 'Este juego no tiene máquinas registradas en la base de datos de PokeAPI.'}
             </p>
           </div>

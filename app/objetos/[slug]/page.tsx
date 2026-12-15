@@ -2,17 +2,30 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Package, Sparkles } from 'lucide-react';
+import ItemLocationsPanel, {
+  type ItemGameLocations,
+} from '@/components/ItemLocationsPanel';
 import {
   getGameNamesForDescription,
   isItemAvailableInGame,
 } from '@/lib/reference';
 import { MAIN_GAMES, getVersionGroupLabel } from '@/lib/reference-games';
-import { getItemBySlug } from '@/services/referenceData';
+import {
+  getPokemonDisplayName,
+  getPokemonSpriteUrl,
+} from '@/lib/pokemon-names';
+import {
+  getItemBySlug,
+  getItemLocationData,
+  getItemLocationsForGame,
+  versionsData,
+} from '@/services/referenceData';
 
 export const revalidate = 604800;
 
 interface ItemPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ juego?: string | string[] }>;
 }
 
 export async function generateMetadata({
@@ -31,16 +44,52 @@ export async function generateMetadata({
   };
 }
 
-export default async function ItemDetailPage({ params }: ItemPageProps) {
-  const { slug } = await params;
+export default async function ItemDetailPage({
+  params,
+  searchParams,
+}: ItemPageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const item = getItemBySlug(slug);
   if (!item) notFound();
 
-  const availableGames = MAIN_GAMES.filter((game) =>
-    isItemAvailableInGame(item, game)
+  const locationData = getItemLocationData(item.slug);
+  const availableGames = MAIN_GAMES.filter((game) => {
+    if (isItemAvailableInGame(item, game)) return true;
+    const { acquisitions, heldBy } = getItemLocationsForGame(item.slug, game);
+    return acquisitions.length > 0 || heldBy.length > 0;
+  });
+  const gamesWithLocations: ItemGameLocations[] = MAIN_GAMES.map((game) => {
+    const { acquisitions, heldBy } = getItemLocationsForGame(item.slug, game);
+    return {
+      slug: game.slug,
+      label: game.shortTitle,
+      generation: game.generation,
+      acquisitions,
+      heldBy,
+    };
+  }).filter(
+    (game) =>
+      game.acquisitions.length > 0 ||
+      game.heldBy.length > 0 ||
+      availableGames.some((entry) => entry.slug === game.slug)
   );
+
+  const rawGame = Array.isArray(query.juego) ? query.juego[0] : query.juego;
+  const requestedLocationGame = rawGame
+    ? gamesWithLocations.find((entry) => entry.slug === rawGame)
+    : undefined;
+  const defaultLocationGame =
+    requestedLocationGame ??
+    [...gamesWithLocations]
+      .reverse()
+      .find(
+        (entry) => entry.acquisitions.length > 0 || entry.heldBy.length > 0
+      ) ??
+    gamesWithLocations[gamesWithLocations.length - 1];
+
   const descriptionsNewestFirst = item.descriptions;
   const isEnglishEffect = item.effectLanguage === 'en';
+  const evolutions = locationData?.evolutions ?? [];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-amber-50">
@@ -93,7 +142,7 @@ export default async function ItemDetailPage({ params }: ItemPageProps) {
         </section>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-xl font-black text-gray-900">
                 Qué hace {item.name}
@@ -127,6 +176,75 @@ export default async function ItemDetailPage({ params }: ItemPageProps) {
                 </div>
               )}
             </section>
+
+            <ItemLocationsPanel
+              itemName={item.name}
+              games={gamesWithLocations}
+              initialGameSlug={defaultLocationGame?.slug ?? ''}
+              versionNames={versionsData.names}
+            />
+
+            {evolutions.length > 0 && (
+              <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                <h2 className="text-xl font-black text-gray-900">
+                  Evoluciones con {item.name}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  Pokémon que evolucionan o cambian de forma usando este objeto.
+                </p>
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {evolutions.map((evolution, index) => (
+                    <li
+                      key={`${evolution.fromId ?? 0}-${evolution.toId}-${evolution.kind}-${index}`}
+                      className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5"
+                    >
+                      {evolution.fromId && (
+                        <>
+                          <Link
+                            href={`/pokedex/${evolution.fromId}`}
+                            className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-gray-800 hover:text-red-600"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={getPokemonSpriteUrl(evolution.fromId)}
+                              alt=""
+                              loading="lazy"
+                              className="h-9 w-9 flex-none object-contain"
+                            />
+                            <span className="truncate">
+                              {getPokemonDisplayName(evolution.fromId)}
+                            </span>
+                          </Link>
+                          <span className="flex-none text-xs font-black text-gray-400">
+                            →
+                          </span>
+                        </>
+                      )}
+                      <Link
+                        href={`/pokedex/${evolution.toId}`}
+                        className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-gray-800 hover:text-red-600"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={getPokemonSpriteUrl(evolution.toId)}
+                          alt=""
+                          loading="lazy"
+                          className="h-9 w-9 flex-none object-contain"
+                        />
+                        <span className="truncate">
+                          {getPokemonDisplayName(evolution.toId)}
+                        </span>
+                      </Link>
+                      {evolution.kind !== 'evolution' && (
+                        <span className="ml-auto flex-none rounded-full bg-purple-100 px-2 py-0.5 text-[9px] font-bold text-purple-700">
+                          {evolution.kind === 'mega' ? 'Mega' : 'Restaura'}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-xl font-black text-gray-900">
@@ -200,7 +318,7 @@ export default async function ItemDetailPage({ params }: ItemPageProps) {
             </section>
           </div>
 
-          <aside className="space-y-6">
+          <aside className="min-w-0 space-y-6">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-lg font-black text-gray-900">Datos</h2>
               <dl className="mt-3 space-y-3 text-sm">
@@ -252,7 +370,7 @@ export default async function ItemDetailPage({ params }: ItemPageProps) {
                   {availableGames.map((game) => (
                     <Link
                       key={game.slug}
-                      href={`/objetos?juego=${game.slug}`}
+                      href={`/objetos/${item.slug}?juego=${game.slug}`}
                       className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-bold text-gray-700 transition hover:bg-red-50 hover:text-red-700"
                     >
                       {game.shortTitle}

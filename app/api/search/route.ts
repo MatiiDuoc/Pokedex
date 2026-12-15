@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { games } from '@/data/games';
+import { formatPokemonName } from '@/lib/pokemon';
 import { getPokemonIndex } from '@/services/pokedexIndex';
 import {
   searchAbilities,
   searchItems,
   searchMachines,
+  searchMoves,
+  searchPokemonIdsByAbility,
 } from '@/services/referenceData';
 
 export const runtime = 'nodejs';
@@ -18,13 +21,28 @@ function normalize(value: string): string {
     .trim();
 }
 
+function nameScore(name: string, id: string, query: string): number {
+  const normalizedName = normalize(name);
+  if (id === query || normalizedName === query) return 100;
+  if (id.startsWith(query) || normalizedName.startsWith(query)) return 70;
+  if (normalizedName.includes(query) || id.includes(query)) return 40;
+  return 0;
+}
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const query = normalize(params.get('q') ?? '');
 
   if (query.length < 1 || query.length > 60) {
     return NextResponse.json(
-      { pokemon: [], games: [], abilities: [], machines: [], items: [] },
+      {
+        pokemon: [],
+        games: [],
+        abilities: [],
+        moves: [],
+        machines: [],
+        items: [],
+      },
       {
         headers: {
           'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
@@ -37,17 +55,16 @@ export async function GET(request: NextRequest) {
   const limit = Number.isFinite(rawLimit) ? Math.min(20, Math.max(4, rawLimit)) : 8;
 
   const index = await getPokemonIndex();
+  const abilityMatches = searchPokemonIdsByAbility(query);
 
   const pokemon = index
     .map((entry) => {
-      const name = normalize(entry.name);
       const id = entry.id.toString();
-
-      let score = 0;
-      if (id === query || name === query) score = 100;
-      else if (id.startsWith(query) || name.startsWith(query)) score = 70;
-      else if (name.includes(query) || id.includes(query)) score = 40;
-
+      const directScore = Math.max(
+        nameScore(entry.name, id, query),
+        nameScore(formatPokemonName(entry.name), id, query)
+      );
+      const score = Math.max(directScore, abilityMatches.get(entry.id) ?? 0);
       return { entry, score };
     })
     .filter((item) => item.score > 0)
@@ -87,6 +104,7 @@ export async function GET(request: NextRequest) {
       pokemon,
       games: gameResults,
       abilities: searchAbilities(query, limit),
+      moves: searchMoves(query, limit),
       machines: searchMachines(query, limit),
       items: searchItems(query, limit),
     },

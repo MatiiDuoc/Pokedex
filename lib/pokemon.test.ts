@@ -29,7 +29,7 @@ describe('lib/pokemon', () => {
   });
 
   it('formatea nombres y números de Pokédex', () => {
-    expect(formatPokemonName('mr-mime')).toBe('Mr Mime');
+    expect(formatPokemonName('mr-mime')).toBe('Mr. Mime');
     expect(formatPokemonName('pikachu')).toBe('Pikachu');
     expect(formatDexNumber(1)).toBe('#0001');
     expect(formatDexNumber(1025)).toBe('#1025');

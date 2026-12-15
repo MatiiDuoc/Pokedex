@@ -50,7 +50,16 @@ function EvolutionBranch({
         {node.method && (
           <span className="text-xs font-semibold text-gray-500">
             {isRoot ? '' : '→ '}
-            {node.method}
+            {node.itemSlug ? (
+              <Link
+                href={`/objetos/${node.itemSlug}`}
+                className="font-bold text-red-600 underline decoration-red-200 underline-offset-2 hover:text-red-700"
+              >
+                {node.method}
+              </Link>
+            ) : (
+              node.method
+            )}
           </span>
         )}
       </div>

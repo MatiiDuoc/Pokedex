@@ -1,3 +1,7 @@
+import pokemonNamesEs from '@/data/reference/pokemon-names-es.json';
+
+const SPANISH_POKEMON_NAMES = pokemonNamesEs as Record<string, string>;
+
 export const TYPE_LABELS: Record<string, string> = {
   normal: 'Normal',
   fire: 'Fuego',
@@ -116,8 +120,10 @@ export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/** Convierte nombres de PokeAPI (pikachu, mr-mime) en algo legible. */
+/** Convierte nombres de PokeAPI (pikachu, mr-mime) en su nombre en español. */
 export function formatPokemonName(name: string): string {
+  const spanish = SPANISH_POKEMON_NAMES[name];
+  if (spanish) return spanish;
   return name
     .split('-')
     .map((part) => capitalize(part))

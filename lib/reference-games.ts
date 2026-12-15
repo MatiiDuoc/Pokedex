@@ -7,9 +7,10 @@ import type { ReferenceGame } from '@/types/reference';
  * Se usan al consultar objetos y habilidades por juego.
  */
 export const ITEM_VERSION_GROUP_FAMILIES: Record<string, string[]> = {
+  'red-blue': ['red-blue', 'red-green'],
   'sword-shield': ['sword-shield', 'the-isle-of-armor', 'the-crown-tundra'],
   'scarlet-violet': ['scarlet-violet', 'the-teal-mask', 'the-indigo-disk'],
-  'legends-z-a': ['legends-za', 'mega-dimension'],
+  'legends-za': ['legends-za', 'mega-dimension'],
 };
 
 const SPIN_OFF_VERSION_GROUPS: Record<string, string> = {

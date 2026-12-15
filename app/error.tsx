@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
+import { reportClientError } from '@/lib/error-reporting';
 
 export default function ErrorPage({
   error,
@@ -13,6 +14,7 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     console.error('Error de aplicación:', error);
+    reportClientError(error, { digest: error.digest });
   }, [error]);
 
   return (

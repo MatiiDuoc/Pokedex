@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { MapPin } from 'lucide-react';
 import ItemFilterForm from '@/components/ItemFilterForm';
 import {
   ITEM_GAME_OPTIONS,
@@ -7,6 +8,7 @@ import {
 } from '@/lib/reference-games';
 import { getItemDescriptionForGame } from '@/lib/reference';
 import {
+  getItemGameLocationSummary,
   itemCategories,
   queryItems,
 } from '@/services/referenceData';
@@ -181,6 +183,9 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
                   : null;
                 const text = gameDescription?.text ?? item.effect;
                 const language = gameDescription?.language ?? item.effectLanguage;
+                const locationSummary = activeGame
+                  ? getItemGameLocationSummary(item.slug, activeGame)
+                  : null;
                 return (
                   <Link
                     key={item.slug}
@@ -208,6 +213,23 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
                         </span>
                       )}
                     </p>
+                    {locationSummary &&
+                      (locationSummary.acquisitionCount > 0 ||
+                        locationSummary.heldByCount > 0) && (
+                        <p className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-amber-800">
+                          <MapPin className="mt-0.5 h-3 w-3 flex-none" />
+                          <span>
+                            {locationSummary.firstLocation
+                              ? `Dónde encontrarlo: ${locationSummary.firstLocation}`
+                              : locationSummary.heldByCount > 0
+                                ? `Lo llevan ${locationSummary.heldByCount} Pokémon salvajes`
+                                : 'Con ubicaciones registradas'}
+                            {locationSummary.acquisitionCount > 1
+                              ? ` (+${locationSummary.acquisitionCount - 1} más)`
+                              : ''}
+                          </span>
+                        </p>
+                      )}
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-bold text-gray-500">
                       <span className="rounded-full bg-gray-100 px-2 py-0.5">
                         {item.pocketLabel}

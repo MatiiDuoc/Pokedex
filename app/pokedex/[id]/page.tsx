@@ -4,8 +4,10 @@ import { redirect } from 'next/navigation';
 import EncounterList from '@/components/EncounterList';
 import EvolutionTree from '@/components/EvolutionTree';
 import PokemonDetailHero from '@/components/PokemonDetailHero';
+import PokemonMovesPanel from '@/components/PokemonMovesPanel';
 import TypeMatchupList from '@/components/TypeMatchupList';
 import { gamesBySlug } from '@/data/games';
+import { MAIN_GAMES, getItemGameBySlug } from '@/lib/reference-games';
 import { getSiteUrl } from '@/lib/site';
 import {
   TYPE_COLORS,
@@ -16,6 +18,7 @@ import {
 } from '@/lib/pokemon';
 import { getPokemonDetail } from '@/services/pokemonDetail';
 import { getPokemonEncounters } from '@/services/pokemonEncounters';
+import { getPokemonLearnset } from '@/services/referenceData';
 import { getWikidexFallback } from '@/services/wikidexEncounters';
 
 export const revalidate = 604800;
@@ -88,6 +91,38 @@ export default async function PokemonDetailPage({
   const rawGame = Array.isArray(query.game) ? query.game[0] : query.game;
   const game = rawGame ? gamesBySlug.get(rawGame) : undefined;
 
+  const requestedMovesGame = rawGame ? getItemGameBySlug(rawGame) : undefined;
+  let movesGame = requestedMovesGame;
+  let initialLearnset = movesGame
+    ? getPokemonLearnset(id, movesGame)
+    : null;
+
+  const hasAnyMoves = (data: ReturnType<typeof getPokemonLearnset>) =>
+    data.machine.length > 0 ||
+    data.levelUp.length > 0 ||
+    data.tutor.length > 0 ||
+    data.egg.length > 0;
+
+  if (!movesGame) {
+    for (const candidate of [...MAIN_GAMES].reverse()) {
+      const candidateData = getPokemonLearnset(id, candidate);
+      if (hasAnyMoves(candidateData)) {
+        movesGame = candidate;
+        initialLearnset = candidateData;
+        break;
+      }
+    }
+  }
+  if (!movesGame || !initialLearnset) {
+    movesGame = MAIN_GAMES[MAIN_GAMES.length - 1];
+    initialLearnset = getPokemonLearnset(id, movesGame);
+  }
+
+  const moveGameOptions = MAIN_GAMES.map((entry) => ({
+    slug: entry.slug,
+    label: entry.shortTitle,
+  }));
+
   const displayName = formatPokemonName(detail.name);
   const legendaryLabel = getLegendaryLabel(detail.legendaryCategory);
   const totalStats = detail.stats.reduce((total, stat) => total + stat.value, 0);
@@ -132,7 +167,7 @@ export default async function PokemonDetailPage({
         />
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-xl font-black text-gray-900">
                 Entrada de la Pokédex
@@ -194,6 +229,14 @@ export default async function PokemonDetailPage({
               <TypeMatchupList types={detail.types} />
             </section>
 
+            <PokemonMovesPanel
+              key={`${detail.id}-${movesGame.slug}`}
+              pokemonId={detail.id}
+              pokemonName={displayName}
+              games={moveGameOptions}
+              initialData={initialLearnset}
+            />
+
             <section
               id="donde-encontrarlo"
               className="scroll-mt-24 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
@@ -228,7 +271,7 @@ export default async function PokemonDetailPage({
             )}
           </div>
 
-          <aside className="space-y-6">
+          <aside className="min-w-0 space-y-6">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-black text-gray-900">Habilidades</h2>
@@ -309,6 +352,12 @@ export default async function PokemonDetailPage({
                   className="rounded-xl bg-red-600 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-red-700"
                 >
                   Abrir Team Builder
+                </Link>
+                <Link
+                  href={`/movimientos`}
+                  className="rounded-xl bg-gray-100 px-4 py-3 text-center text-sm font-bold text-gray-800 transition hover:bg-gray-200"
+                >
+                  Ver todos los movimientos
                 </Link>
                 <Link
                   href="/pokedex"

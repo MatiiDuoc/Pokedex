@@ -119,12 +119,10 @@ export default function PokedexExplorer({
             .includes(normalizedQuery)
       )
       .sort((a, b) => {
-        const aStarts = a.name.toLowerCase().startsWith(normalizedQuery)
-          ? 0
-          : 1;
-        const bStarts = b.name.toLowerCase().startsWith(normalizedQuery)
-          ? 0
-          : 1;
+        const aNames = `${a.name} ${formatPokemonName(a.name)}`.toLowerCase();
+        const bNames = `${b.name} ${formatPokemonName(b.name)}`.toLowerCase();
+        const aStarts = aNames.startsWith(normalizedQuery) ? 0 : 1;
+        const bStarts = bNames.startsWith(normalizedQuery) ? 0 : 1;
 
         return aStarts - bStarts || a.id - b.id;
       })
@@ -256,9 +254,11 @@ export default function PokedexExplorer({
     const dataReady = !filtersEnabled || filterData !== null;
 
     return pokemon.filter((entry) => {
+      const displayNameLower = formatPokemonName(entry.name).toLowerCase();
       const matchesQuery =
         deferredQuery === '' ||
         entry.name.toLowerCase().includes(deferredQuery) ||
+        displayNameLower.includes(deferredQuery) ||
         entry.id.toString().includes(deferredQuery);
       const matchesGeneration =
         generation === '' || getGenerationFromId(entry.id) === Number(generation);

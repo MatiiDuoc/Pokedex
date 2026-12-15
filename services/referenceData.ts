@@ -1,9 +1,17 @@
 import 'server-only';
 import abilitiesJson from '@/data/reference/abilities.json';
 import itemsJson from '@/data/reference/items.json';
+import itemLocationsJson from '@/data/reference/item-locations.json';
+import machineLocationsJson from '@/data/reference/machine-locations.json';
 import machinesJson from '@/data/reference/machines.json';
+import moveLearnsetsJson from '@/data/reference/move-learnsets.json';
+import movesJson from '@/data/reference/moves.json';
+import versionsJson from '@/data/reference/versions.json';
+import { getPokemonSearchText } from '@/lib/pokemon-names';
 import { MACHINE_GAMES, getItemGameBySlug } from '@/lib/reference-games';
 import {
+  filterHeldByForGame,
+  filterItemAcquisitionsForGame,
   getAbilityDescriptionForGame,
   isItemAvailableInGame,
   normalizeSearchText,
@@ -12,28 +20,57 @@ import type {
   AbilitiesData,
   AbilityEntry,
   AbilitySummary,
+  AcquisitionEntry,
+  HeldByEntry,
   ItemCategoryEntry,
   ItemEntry,
+  ItemLocationData,
+  ItemLocationsData,
   ItemsData,
+  LearnsetMoveInfo,
   MachineEntry,
+  MachineListItem,
+  MachineLocationsData,
+  MachineMove,
   MachinesData,
+  MoveEntry,
+  MoveLearnersData,
+  MoveLearnsetsData,
+  MovesData,
+  MoveSummary,
+  PokemonLearnsetData,
   ReferenceGame,
   SearchAbilityResult,
   SearchItemResult,
   SearchMachineResult,
+  SearchMoveResult,
+  VersionsData,
 } from '@/types/reference';
 
 const abilitiesPayload = abilitiesJson as unknown as AbilitiesData;
 const itemsPayload = itemsJson as unknown as ItemsData;
 const machinesPayload = machinesJson as unknown as MachinesData;
+const movesPayload = movesJson as unknown as MovesData;
+const learnsetsPayload = moveLearnsetsJson as unknown as MoveLearnsetsData;
+const itemLocationsPayload = itemLocationsJson as unknown as ItemLocationsData;
+const machineLocationsPayload =
+  machineLocationsJson as unknown as MachineLocationsData;
+const versionsPayload = versionsJson as unknown as VersionsData;
 
 export const abilities: AbilityEntry[] = abilitiesPayload.abilities;
 export const itemCategories: ItemCategoryEntry[] = itemsPayload.categories;
 export const items: ItemEntry[] = itemsPayload.items;
 export const machinesByVersionGroup = machinesPayload.versionGroups;
+export const moves: MoveEntry[] = movesPayload.moves;
+export const moveLearnsets = learnsetsPayload.learnsets;
+export const itemLocations = itemLocationsPayload.items;
+export const machineLocationsByVersionGroup =
+  machineLocationsPayload.versionGroups;
+export const versionsData = versionsPayload;
 
 const abilitiesBySlug = new Map(abilities.map((ability) => [ability.slug, ability]));
 const itemsBySlug = new Map(items.map((item) => [item.slug, item]));
+const movesBySlug = new Map(moves.map((move) => [move.slug, move]));
 
 export function getAbilityBySlug(slug: string): AbilityEntry | undefined {
   return abilitiesBySlug.get(slug);
@@ -41,6 +78,14 @@ export function getAbilityBySlug(slug: string): AbilityEntry | undefined {
 
 export function getItemBySlug(slug: string): ItemEntry | undefined {
   return itemsBySlug.get(slug);
+}
+
+export function getMoveBySlug(slug: string): MoveEntry | undefined {
+  return movesBySlug.get(slug);
+}
+
+export function getItemLocationData(slug: string): ItemLocationData | undefined {
+  return itemLocations[slug];
 }
 
 export function getAbilitySummary(ability: AbilityEntry): AbilitySummary {
@@ -70,6 +115,54 @@ export function getAbilityGameDescription(
   return getAbilityDescriptionForGame(ability, game)?.text ?? null;
 }
 
+export function getMoveSummary(move: MoveEntry): MoveSummary {
+  return {
+    slug: move.slug,
+    name: move.name,
+    nameEn: move.nameEn,
+    generation: move.generation,
+    type: move.type,
+    damageClass: move.damageClass,
+    power: move.power,
+    accuracy: move.accuracy,
+    pp: move.pp,
+    effect: move.effect,
+    effectLanguage: move.effectLanguage,
+  };
+}
+
+export function getMoveSummaries(): MoveSummary[] {
+  return moves
+    .map(getMoveSummary)
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+function machineToMoveInfo(move: MachineMove): LearnsetMoveInfo {
+  return {
+    slug: move.slug,
+    name: move.name,
+    type: move.type,
+    damageClass: move.damageClass,
+    power: move.power,
+    accuracy: move.accuracy,
+    pp: move.pp,
+    description: move.description,
+  };
+}
+
+function entryToMoveInfo(move: MoveEntry): LearnsetMoveInfo {
+  return {
+    slug: move.slug,
+    name: move.name,
+    type: move.type,
+    damageClass: move.damageClass,
+    power: move.power,
+    accuracy: move.accuracy,
+    pp: move.pp,
+    description: move.effect,
+  };
+}
+
 export function getMachinesForVersionGroup(versionGroup: string): MachineEntry[] {
   return machinesByVersionGroup[versionGroup]?.machines ?? [];
 }
@@ -87,6 +180,272 @@ export function getMachineGameSummaries(): Array<{
     game,
     machineCount: getMachinesForGame(game).length,
   }));
+}
+
+export function getMachineLocationForGame(
+  game: ReferenceGame,
+  machineSlug: string
+) {
+  if (!game.machineVersionGroup) return null;
+  return (
+    machineLocationsByVersionGroup[game.machineVersionGroup]?.[machineSlug] ??
+    null
+  );
+}
+
+export function getMachinesForGameSlim(
+  game: ReferenceGame
+): MachineListItem[] {
+  return getMachinesForGame(game).map((machine) => ({
+    slug: machine.slug,
+    code: machine.code,
+    kind: machine.kind,
+    number: machine.number,
+    move: machine.move,
+    compatibleCount: machine.compatible.length,
+    locations: getMachineLocationForGame(game, machine.slug),
+  }));
+}
+
+export function getMachineCompatibleForGame(
+  game: ReferenceGame,
+  machineSlug: string
+): number[] | null {
+  const machine = getMachinesForGame(game).find(
+    (entry) => entry.slug === machineSlug
+  );
+  return machine ? machine.compatible : null;
+}
+
+export function searchMachineSlugsByPokemon(
+  game: ReferenceGame,
+  query: string
+): string[] {
+  const normalized = normalizeSearchText(query);
+  if (normalized.length < 2) return [];
+  const matchingPokemonIds = new Set<number>();
+  for (let id = 1; id <= 1025; id += 1) {
+    if (getPokemonSearchText(id).includes(normalized)) {
+      matchingPokemonIds.add(id);
+    }
+  }
+  if (matchingPokemonIds.size === 0) return [];
+  return getMachinesForGame(game)
+    .filter((machine) =>
+      machine.compatible.some((id) => matchingPokemonIds.has(id))
+    )
+    .map((machine) => machine.slug);
+}
+
+export function getItemLocationsForGame(
+  itemSlug: string,
+  game: ReferenceGame
+): { acquisitions: AcquisitionEntry[]; heldBy: HeldByEntry[] } {
+  const data = getItemLocationData(itemSlug);
+  return {
+    acquisitions: filterItemAcquisitionsForGame(data, game),
+    heldBy: filterHeldByForGame(data, game),
+  };
+}
+
+export function getItemGameLocationSummary(
+  itemSlug: string,
+  game: ReferenceGame
+): {
+  acquisitionCount: number;
+  heldByCount: number;
+  firstLocation: string | null;
+} {
+  const { acquisitions, heldBy } = getItemLocationsForGame(itemSlug, game);
+  const firstAcquisition = acquisitions.find((entry) => entry.location);
+  return {
+    acquisitionCount: acquisitions.length,
+    heldByCount: heldBy.length,
+    firstLocation: firstAcquisition?.location ?? null,
+  };
+}
+
+interface IndexedLearnset {
+  levelUp: Map<string, number[]>;
+  tutor: string[];
+  egg: string[];
+}
+
+const learnsetIndexCache = new Map<string, Map<number, IndexedLearnset>>();
+
+function getLearnsetIndex(versionGroup: string): Map<number, IndexedLearnset> {
+  const cached = learnsetIndexCache.get(versionGroup);
+  if (cached) return cached;
+
+  const index = new Map<number, IndexedLearnset>();
+  const ensure = (pokemonId: number): IndexedLearnset => {
+    let entry = index.get(pokemonId);
+    if (!entry) {
+      entry = { levelUp: new Map(), tutor: [], egg: [] };
+      index.set(pokemonId, entry);
+    }
+    return entry;
+  };
+
+  for (const [moveSlug, perVersion] of Object.entries(moveLearnsets)) {
+    const entry = perVersion[versionGroup];
+    if (!entry) continue;
+    for (const [pokemonId, level] of entry.levelUp ?? []) {
+      const pokemonEntry = ensure(pokemonId);
+      const levels = pokemonEntry.levelUp.get(moveSlug) ?? [];
+      if (!levels.includes(level)) levels.push(level);
+      pokemonEntry.levelUp.set(moveSlug, levels);
+    }
+    for (const pokemonId of entry.tutor ?? []) {
+      const pokemonEntry = ensure(pokemonId);
+      if (!pokemonEntry.tutor.includes(moveSlug)) {
+        pokemonEntry.tutor.push(moveSlug);
+      }
+    }
+    for (const pokemonId of entry.egg ?? []) {
+      const pokemonEntry = ensure(pokemonId);
+      if (!pokemonEntry.egg.includes(moveSlug)) {
+        pokemonEntry.egg.push(moveSlug);
+      }
+    }
+  }
+
+  learnsetIndexCache.set(versionGroup, index);
+  return index;
+}
+
+export function getPokemonLearnset(
+  pokemonId: number,
+  game: ReferenceGame
+): PokemonLearnsetData {
+  const versionGroup = game.versionGroup;
+  const index = getLearnsetIndex(versionGroup);
+  const entry = index.get(pokemonId);
+
+  const levelUp: PokemonLearnsetData['levelUp'] = [];
+  for (const [moveSlug, levels] of entry?.levelUp ?? []) {
+    const move = movesBySlug.get(moveSlug);
+    if (!move) continue;
+    const info = entryToMoveInfo(move);
+    for (const level of [...levels].sort((a, b) => a - b)) {
+      levelUp.push({ ...info, level });
+    }
+  }
+  levelUp.sort(
+    (a, b) => a.level - b.level || a.name.localeCompare(b.name, 'es')
+  );
+
+  const toSortedMoves = (slugs: string[] | undefined) =>
+    (slugs ?? [])
+      .map((slug) => movesBySlug.get(slug))
+      .filter((move): move is MoveEntry => Boolean(move))
+      .map(entryToMoveInfo)
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  const machine = getMachinesForGame(game)
+    .filter((machine) => machine.compatible.includes(pokemonId))
+    .map((machine) => ({
+      ...machineToMoveInfo(machine.move),
+      code: machine.code,
+      kind: machine.kind,
+      machineSlug: machine.slug,
+    }));
+
+  return {
+    game: {
+      slug: game.slug,
+      shortTitle: game.shortTitle,
+      versionGroup,
+    },
+    levelUp,
+    machine,
+    tutor: toSortedMoves(entry?.tutor),
+    egg: toSortedMoves(entry?.egg),
+  };
+}
+
+export function getMoveLearners(
+  moveSlug: string,
+  game: ReferenceGame
+): MoveLearnersData {
+  const versionGroup = game.versionGroup;
+  const entry = moveLearnsets[moveSlug]?.[versionGroup];
+
+  const levelUp = (entry?.levelUp ?? [])
+    .map(([pokemonId, level]) => ({ pokemonId, level }))
+    .sort((a, b) => a.pokemonId - b.pokemonId || a.level - b.level);
+
+  const machine = getMachinesForGame(game)
+    .filter((candidate) => candidate.move.slug === moveSlug)
+    .map((candidate) => ({
+      code: candidate.code,
+      kind: candidate.kind,
+      machineSlug: candidate.slug,
+      compatible: candidate.compatible,
+    }));
+
+  return {
+    game: {
+      slug: game.slug,
+      shortTitle: game.shortTitle,
+      versionGroup,
+    },
+    levelUp,
+    machine,
+    tutor: entry?.tutor ?? [],
+    egg: entry?.egg ?? [],
+  };
+}
+
+export function getGamesForMove(moveSlug: string): string[] {
+  const move = movesBySlug.get(moveSlug);
+  if (!move) return [];
+  return MACHINE_GAMES.filter((game) => game.isMainSeries).map((game) => game.slug).filter((slug) => {
+    const game = getItemGameBySlug(slug);
+    if (!game) return false;
+    const learnset = moveLearnsets[moveSlug]?.[game.versionGroup];
+    if (
+      learnset &&
+      ((learnset.levelUp?.length ?? 0) > 0 ||
+        (learnset.tutor?.length ?? 0) > 0 ||
+        (learnset.egg?.length ?? 0) > 0)
+    ) {
+      return true;
+    }
+    return getMachinesForGame(game).some(
+      (machine) => machine.move.slug === moveSlug
+    );
+  });
+}
+
+export function getMachinesTeachingMove(moveSlug: string): Array<{
+  gameSlug: string;
+  gameTitle: string;
+  code: string;
+  kind: 'tm' | 'hm' | 'tr';
+  machineSlug: string;
+}> {
+  const results: Array<{
+    gameSlug: string;
+    gameTitle: string;
+    code: string;
+    kind: 'tm' | 'hm' | 'tr';
+    machineSlug: string;
+  }> = [];
+  for (const game of MACHINE_GAMES) {
+    if (!game.machineVersionGroup) continue;
+    for (const machine of getMachinesForGame(game)) {
+      if (machine.move.slug !== moveSlug) continue;
+      results.push({
+        gameSlug: game.slug,
+        gameTitle: game.shortTitle,
+        code: machine.code,
+        kind: machine.kind,
+        machineSlug: machine.slug,
+      });
+    }
+  }
+  return results;
 }
 
 export interface ItemQueryOptions {
@@ -216,6 +575,66 @@ export function searchAbilities(
       nameEn: ability.nameEn,
       generation: ability.generation,
       effect: ability.effect,
+    }));
+}
+
+export function searchPokemonIdsByAbility(query: string): Map<number, number> {
+  const normalizedQuery = normalizeSearchText(query);
+  const scores = new Map<number, number>();
+  if (!normalizedQuery) return scores;
+
+  for (const ability of abilities) {
+    let best = Math.max(
+      fieldScore(ability.name, normalizedQuery, 100),
+      fieldScore(ability.nameEn, normalizedQuery, 90),
+      fieldScore(ability.slug, normalizedQuery, 85),
+      fieldScore(ability.effect, normalizedQuery, 30)
+    );
+    if (best <= 0) continue;
+    for (const description of ability.descriptions) {
+      best = Math.max(best, fieldScore(description.text, normalizedQuery, 20));
+    }
+    const score = Math.max(10, Math.round(best * 0.85));
+    for (const pokemon of ability.pokemon) {
+      scores.set(pokemon.id, Math.max(scores.get(pokemon.id) ?? 0, score));
+    }
+  }
+  return scores;
+}
+
+export function searchMoves(query: string, limit = 8): SearchMoveResult[] {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return [];
+
+  return moves
+    .map((move) => {
+      let best = Math.max(
+        fieldScore(move.name, normalizedQuery, 100),
+        fieldScore(move.nameEn, normalizedQuery, 90),
+        fieldScore(move.slug, normalizedQuery, 85),
+        fieldScore(move.effect, normalizedQuery, 25)
+      );
+      for (const description of move.descriptions) {
+        best = Math.max(best, fieldScore(description.text, normalizedQuery, 20));
+      }
+      return { move, score: best };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score || a.move.name.localeCompare(b.move.name, 'es')
+    )
+    .slice(0, limit)
+    .map(({ move }) => ({
+      slug: move.slug,
+      name: move.name,
+      generation: move.generation,
+      type: move.type,
+      damageClass: move.damageClass,
+      power: move.power,
+      accuracy: move.accuracy,
+      pp: move.pp,
+      effect: move.effect,
     }));
 }
 

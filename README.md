@@ -37,19 +37,36 @@ checklists por juego, guías paso a paso y visor 3D.
   los Pokémon que pueden tenerla.
 - **MT, MO y DT por juego** (`/mt` y `/mt/[juego]`): listado completo de
   máquinas de cada juego con el movimiento que enseña cada una, tipo,
-  potencia, precisión, PP, efecto y todos los Pokémon compatibles. Permite
+  potencia, precisión, PP, efecto, **dónde se consigue en el juego** (zonas,
+  tiendas, premios o incursiones) y todos los Pokémon compatibles. Permite
   buscar por número, movimiento o nombre de Pokémon (por ejemplo, escribir
   «Pikachu» muestra las MT que puede aprender) y filtrar por tipo o clase.
-  Incluye Colosseum y XD, y un aviso para Leyendas: Arceus, sin máquinas en
-  PokeAPI.
+  La lista de compatibles se carga bajo demanda y las máquinas se paginan para
+  aligerar la página. Incluye Colosseum y XD, y un aviso para Leyendas: Arceus,
+  sin máquinas en PokeAPI.
 - **Objetos del juego** (`/objetos` y `/objetos/[slug]`): catálogo con efecto,
   categoría, bolsa, precio, potencia de lanzamiento, generaciones disponibles,
-  descripción por juego y juegos en los que aparece. Se puede filtrar por
-  juego, categoría o texto, y las páginas de guía enlazan a las MT/MO y a los
-  objetos de ese juego.
+  descripción por juego y juegos en los que aparece. Cada objeto incluye un
+  apartado **Dónde encontrarlo** por juego (zonas del mundo, tiendas, regalos,
+  bayas, incursiones, etc.), Pokémon salvajes que lo llevan con su
+  probabilidad y zonas de encuentro, y las evoluciones o cambios de forma que
+  permite. Se puede filtrar por juego, categoría o texto, y las páginas de guía
+  enlazan a las MT/MO y a los objetos de ese juego.
+- **Enciclopedia de movimientos** (`/movimientos` y `/movimientos/[slug]`):
+  buscador de más de 900 movimientos con filtros por tipo, categoría y
+  generación. Cada ficha muestra potencia, precisión, PP, prioridad, efecto,
+  descripción por juego, las MT/MO/DT que lo enseñan y todos los Pokémon que
+  lo aprenden por nivel, MT/MO/DT, tutor o huevo según el juego.
+- **Movimientos y MT compatibles en cada Pokémon**: la ficha de cada Pokémon
+  incluye un panel con selector de juego para consultar sus movimientos por
+  nivel, MT/MO/DT compatibles, tutor y huevo.
+- **Nombres de Pokémon en español**: los nombres que cambian respecto al
+  inglés (Mr. Mime, Colmilargo, Ferropaladín, etc.) se muestran traducidos y se
+  pueden usar para buscar.
 - **Búsqueda global ampliada**: el autocompletado de la cabecera y `/buscar`
-  encuentran también habilidades, MT/MO/DT (con enlace directo a la máquina y
-  su juego) y objetos, además de Pokémon y guías.
+  encuentran habilidades, movimientos, MT/MO/DT (con enlace directo a la
+  máquina y su juego), objetos, Pokémon (también por habilidad o nombre en
+  español) y guías.
 - **Guías visuales** con mapas SVG ilustrativos de cada región, pines de ruta,
   insignias y un Pokémon representativo del tipo de cada gimnasio.
 - **Sprites de entrenadores**: cada gimnasio, miembro del Alto Mando y campeón
@@ -178,7 +195,10 @@ checklists por juego, guías paso a paso y visor 3D.
   origen y `Sec-Fetch-Site`, rate limiting en Postgres por cuenta e IP y
   cabeceras CSP/HSTS.
 - **SEO**: metadatos, sitemap, robots, manifest y páginas estáticas.
-- **Observabilidad**: Vercel Analytics y Speed Insights.
+- **Observabilidad**: Vercel Analytics y Speed Insights, más un reporter de
+  errores propio (`/api/errors` y `instrumentation.ts`) que registra errores de
+  cliente y servidor y, si defines `ERROR_REPORTING_WEBHOOK_URL`, los reenvía a
+  un webhook o relay (compatible con Sentry u otro servicio).
 - **Tests**: Vitest + Testing Library, Playwright para flujos críticos y CI en
   GitHub Actions con CodeQL, Dependabot y auditoría de dependencias.
 
@@ -254,10 +274,20 @@ Tablas creadas: `users`, `sessions`, `progress` y `rate_limits`.
   un juego concreto.
 - `GET /api/pokemon/[id]/encounters?versionGroup=...` — zonas de encuentro
   filtradas por las versiones de un juego.
-- `/pokedex/[id]` — ficha completa de cada Pokémon (ISR de 7 días).
+- `/pokedex/[id]` — ficha completa de cada Pokémon (ISR de 7 días), con
+  habilidades, movimientos y MT compatibles por juego.
 - `/habilidades` y `/habilidades/[slug]` — listado y ficha de habilidades.
-- `/mt` y `/mt/[juego]` — MT, MO y DT por juego con compatibilidades.
-- `/objetos` y `/objetos/[slug]` — catálogo y ficha de objetos.
+- `/movimientos` y `/movimientos/[slug]` — catálogo y ficha de movimientos.
+- `/mt` y `/mt/[juego]` — MT, MO y DT por juego con ubicaciones y
+  compatibilidades.
+- `/objetos` y `/objetos/[slug]` — catálogo y ficha de objetos con ubicaciones
+  y evoluciones.
+- `GET /api/mt/[juego]?maquina=...` — Pokémon compatibles con una máquina.
+- `GET /api/mt/[juego]?pokemon=...` — máquinas compatibles con un Pokémon.
+- `GET /api/pokemon/[id]/learnset?juego=...` — movimientos de un Pokémon en un
+  juego.
+- `GET /api/moves/[slug]/learners?juego=...` — Pokémon que aprenden un
+  movimiento en un juego.
 - `/equipo` — Team Builder privado global con análisis de tipos.
 - `GET /api/account` — devuelve todas las guías, el equipo, los equipos por
   juego y las cacerías shiny del usuario.
@@ -380,9 +410,12 @@ Los datos de referencia se generan desde los CSV oficiales de PokeAPI y se
 guardan en `data/reference/`:
 
 ```bash
-npm run data:abilities   # data/reference/abilities.json + pokemon-names.json
-npm run data:items       # data/reference/items.json
-npm run data:machines    # data/reference/machines.json
+npm run data:abilities       # data/reference/abilities.json + nombres
+npm run data:items           # data/reference/items.json
+npm run data:machines        # data/reference/machines.json
+npm run data:reference-moves # data/reference/moves.json + move-learnsets.json
+npm run data:locations       # ubicaciones de objetos y MT/MO/DT + versions.json
+npm run data:reference       # ejecuta todos los generadores anteriores
 ```
 
 - `abilities.json` — 315 habilidades principales con nombre en español, efecto
@@ -396,14 +429,28 @@ npm run data:machines    # data/reference/machines.json
   enseñan (nombre en español, tipo, clase de daño, potencia, precisión, PP y
   descripción) y la lista de Pokémon compatibles obtenida de `pokemon_moves`
   (método `machine`).
-- `pokemon-names.json` — slugs de las 1025 especies para mostrar sprites y
-  nombres en los listados de compatibilidad.
+- `pokemon-names.json` y `pokemon-names-es.json` — slugs y nombres en español
+  de las 1025 especies para sprites, listados y búsquedas.
+- `moves.json` — más de 900 movimientos con nombre en español, tipo, categoría,
+  potencia, precisión, PP, prioridad, efecto y descripción por versión.
+- `move-learnsets.json` — aprendices por movimiento y `version-group` (nivel,
+  tutor y huevo); las MT/MO/DT se cruzan con `machines.json`.
+- `item-locations.json` — adquisiciones de objetos por juego (zona, tipo de
+  obtención, detalles, precio, requisitos), Pokémon salvajes que los llevan con
+  su probabilidad y zonas de encuentro, y evoluciones con objeto. Generado desde
+  el export de [PokeDB](https://pokedb.org/) y los encuentros de PokeAPI.
+- `machine-locations.json` — ubicaciones de MT/MO/DT por juego, extraídas de
+  las listas de localizaciones de [Bulbapedia](https://bulbapedia.bulbagarden.net/)
+  (CC BY-NC-SA 2.5) con respaldo de PokeDB.
+- `versions.json` — nombres en español de las versiones para mostrar los
+  Pokémon salvajes que llevan cada objeto.
 
 `services/referenceData.ts` carga estos JSON en el servidor y expone las
-consultas de búsqueda, filtros por juego y fichas. `lib/reference.ts` contiene
-las utilidades puras (disponibilidad, descripciones por juego, búsqueda de
-máquinas) y `lib/reference-games.ts` relaciona los slugs de las guías con sus
-`version-group`, familias de DLC y los spin-offs con máquinas (Colosseum y XD).
+consultas de búsqueda, filtros por juego, fichas y aprendices. `lib/reference.ts`
+contiene las utilidades puras (disponibilidad, descripciones por juego,
+etiquetas de adquisición, búsqueda de máquinas) y `lib/reference-games.ts`
+relaciona los slugs de las guías con sus `version-group`, familias de DLC y los
+spin-offs con máquinas (Colosseum y XD).
 
 ## Traducciones de PokeAPI
 
@@ -486,6 +533,7 @@ Después del despliegue:
 | `DATABASE_URL` | Sí | Cadena de conexión Postgres (Neon). |
 | `NEXT_PUBLIC_SITE_URL` | No | URL canónica del sitio. |
 | `ALLOW_REGISTRATION` | No | `true` abre el registro público; `false` lo cierra. Sin definir, solo permite crear la primera cuenta. |
+| `ERROR_REPORTING_WEBHOOK_URL` | No | URL HTTP que recibe los errores de cliente y servidor en JSON. Sin definir, solo se registran en los logs. |
 
 En Vercel, Neon inyecta `DATABASE_URL` (y variables `POSTGRES_*`) al conectar
 el recurso. El código acepta `DATABASE_URL` o `POSTGRES_URL`.

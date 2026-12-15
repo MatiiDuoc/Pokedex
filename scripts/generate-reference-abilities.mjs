@@ -23,6 +23,7 @@ const [
   versionGroups,
   pokemonAbilities,
   pokemonSpecies,
+  pokemonSpeciesNames,
 ] = await Promise.all([
   fetchCsv('abilities'),
   fetchCsv('ability_names'),
@@ -30,6 +31,7 @@ const [
   fetchCsv('version_groups'),
   fetchCsv('pokemon_abilities'),
   fetchCsv('pokemon_species'),
+  fetchCsv('pokemon_species_names'),
 ]);
 
 const versionGroupIdentifier = new Map(
@@ -198,7 +200,27 @@ await writeFile(
   'utf8'
 );
 
+const spanishSpeciesNames = new Map(
+  pokemonSpeciesNames
+    .filter((row) => row.local_language_id === SPANISH_LANGUAGE_ID)
+    .map((row) => [row.pokemon_species_id, cleanText(row.name)])
+);
+const spanishNamesBySlug = {};
+for (let id = 1; id <= 1025; id += 1) {
+  const slug = speciesNames[id - 1];
+  const name = spanishSpeciesNames.get(String(id));
+  if (slug && name) spanishNamesBySlug[slug] = name;
+}
+
+await writeFile(
+  `${OUT_DIR}/pokemon-names-es.json`,
+  `${JSON.stringify(spanishNamesBySlug)}\n`,
+  'utf8'
+);
+
 console.log(
   `Generadas ${generatedAbilities.length} habilidades en ${OUT_DIR}/abilities.json`
 );
-console.log(`Generados 1025 nombres de especies en ${OUT_DIR}/pokemon-names.json`);
+console.log(
+  `Generados 1025 nombres de especies en pokemon-names.json y ${Object.keys(spanishNamesBySlug).length} nombres en español`
+);

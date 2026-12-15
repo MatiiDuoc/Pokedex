@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Disc3, Package, Sparkles } from 'lucide-react';
+import { ArrowRight, Disc3, Package, Sparkles, Zap } from 'lucide-react';
 import {
   LEGENDARY_FILTERS,
   TYPE_COLORS,
@@ -18,10 +18,15 @@ import { getVersionGroupInfo } from '@/data/versionGroups';
 import { useTypeFilter } from '@/lib/useTypeFilter';
 import type { GameGuide } from '@/types/game';
 import type { PokemonIndexEntry } from '@/types/pokemon';
+import {
+  DAMAGE_CLASS_LABELS,
+  normalizeSearchText,
+} from '@/lib/reference';
 import type {
   SearchAbilityResult,
   SearchItemResult,
   SearchMachineResult,
+  SearchMoveResult,
 } from '@/types/reference';
 
 interface GlobalSearchProps {
@@ -34,16 +39,20 @@ interface GlobalSearchProps {
 
 interface ReferenceResults {
   abilities: SearchAbilityResult[];
+  moves: SearchMoveResult[];
   machines: SearchMachineResult[];
   items: SearchItemResult[];
+  pokemonIds: number[];
 }
 
 type ReferenceState = ReferenceResults & { query: string };
 
 const EMPTY_REFERENCE: ReferenceResults = {
   abilities: [],
+  moves: [],
   machines: [],
   items: [],
+  pokemonIds: [],
 };
 
 const EMPTY_REFERENCE_STATE: ReferenceState = {
@@ -71,7 +80,9 @@ export default function GlobalSearch({
   );
   const [referenceLoading, setReferenceLoading] = useState(false);
 
-  const deferredQuery = useDeferredValue(query.trim().toLowerCase());
+  const deferredQuery = useDeferredValue(
+    normalizeSearchText(query.trim())
+  );
   const trimmedQuery = query.trim();
   const { names: typeNames, loading: typeLoading } = useTypeFilter(type);
 
@@ -87,12 +98,18 @@ export default function GlobalSearch({
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error('Búsqueda no disponible');
-        const data = (await response.json()) as Partial<ReferenceResults>;
+        const data = (await response.json()) as Partial<
+          ReferenceResults & {
+            pokemon: Array<{ id: number }>;
+          }
+        >;
         setReferenceState({
           query: trimmedQuery,
           abilities: data.abilities ?? [],
+          moves: data.moves ?? [],
           machines: data.machines ?? [],
           items: data.items ?? [],
+          pokemonIds: (data.pokemon ?? []).map((entry) => entry.id),
         });
       } catch (error) {
         if ((error as Error).name !== 'AbortError') {
@@ -119,14 +136,22 @@ export default function GlobalSearch({
   const showReferenceLoading =
     Boolean(trimmedQuery) &&
     (referenceLoading || referenceState.query !== trimmedQuery);
+  const matchedAbilityPokemonIds = useMemo(
+    () => new Set(reference.pokemonIds),
+    [reference.pokemonIds]
+  );
 
   const filteredPokemon = useMemo(() => {
     return pokemon
       .filter((entry) => {
         const matchesQuery =
           deferredQuery === '' ||
-          entry.name.toLowerCase().includes(deferredQuery) ||
-          entry.id.toString().includes(deferredQuery);
+          normalizeSearchText(entry.name).includes(deferredQuery) ||
+          normalizeSearchText(formatPokemonName(entry.name)).includes(
+            deferredQuery
+          ) ||
+          entry.id.toString().includes(deferredQuery) ||
+          matchedAbilityPokemonIds.has(entry.id);
         const matchesGeneration =
           generation === '' || getGenerationFromId(entry.id) === Number(generation);
         const matchesType =
@@ -137,15 +162,23 @@ export default function GlobalSearch({
         return matchesQuery && matchesGeneration && matchesType && matchesLegendary;
       })
       .slice(0, 60);
-  }, [pokemon, deferredQuery, generation, type, typeNames, legendary]);
+  }, [
+    pokemon,
+    deferredQuery,
+    generation,
+    type,
+    typeNames,
+    legendary,
+    matchedAbilityPokemonIds,
+  ]);
 
   const filteredGames = useMemo(() => {
     return games.filter((game) => {
+      const haystack = normalizeSearchText(
+        `${game.title} ${game.shortTitle} ${game.region}`
+      );
       const matchesQuery =
-        deferredQuery === '' ||
-        game.title.toLowerCase().includes(deferredQuery) ||
-        game.shortTitle.toLowerCase().includes(deferredQuery) ||
-        game.region.toLowerCase().includes(deferredQuery);
+        deferredQuery === '' || haystack.includes(deferredQuery);
       const matchesCategory =
         category === 'all' || (game.category ?? 'main') === category;
 
@@ -155,6 +188,7 @@ export default function GlobalSearch({
 
   const hasReferenceResults =
     reference.abilities.length > 0 ||
+    reference.moves.length > 0 ||
     reference.machines.length > 0 ||
     reference.items.length > 0;
 
@@ -166,15 +200,16 @@ export default function GlobalSearch({
             Búsqueda global
           </p>
           <h1 className="mt-2 text-4xl font-black text-gray-900">
-            Busca Pokémon, habilidades, MT, objetos o guías
+            Busca Pokémon, habilidades, movimientos, MT, objetos o guías
           </h1>
           <p className="mt-2 text-gray-600">
             Filtra por nombre, número, tipo o generación y salta directamente al
-            Pokémon, habilidad, máquina, objeto o juego que necesites.
+            Pokémon, habilidad, movimiento, máquina, objeto o juego que
+            necesites.
           </p>
         </div>
 
-        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/habilidades"
             className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-purple-200 hover:shadow-md"
@@ -188,6 +223,22 @@ export default function GlobalSearch({
               </span>
               <span className="block text-xs text-gray-500">
                 Qué hace cada habilidad y qué Pokémon la tienen
+              </span>
+            </span>
+          </Link>
+          <Link
+            href="/movimientos"
+            className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md"
+          >
+            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+              <Zap className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-black text-gray-900">
+                Movimientos
+              </span>
+              <span className="block text-xs text-gray-500">
+                Qué hace cada ataque y quién lo aprende
               </span>
             </span>
           </Link>
@@ -235,7 +286,7 @@ export default function GlobalSearch({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pikachu, Intimidación, MT01, Master Ball, Kanto..."
+              placeholder="Pikachu, Intimidación, Terremoto, MT01, Master Ball..."
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-500 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
             />
           </div>
@@ -365,11 +416,11 @@ export default function GlobalSearch({
         {trimmedQuery && (showReferenceLoading || hasReferenceResults) && (
           <section className="mb-10 space-y-6">
             <h2 className="text-2xl font-black text-gray-900">
-              Habilidades, MT y objetos
+              Habilidades, movimientos, MT y objetos
             </h2>
             {showReferenceLoading && !hasReferenceResults && (
               <p className="rounded-xl bg-white p-4 text-sm font-semibold text-gray-500 shadow-sm">
-                Buscando en habilidades, MT y objetos...
+                Buscando en habilidades, movimientos, MT y objetos...
               </p>
             )}
 
@@ -407,6 +458,63 @@ export default function GlobalSearch({
                       </p>
                       <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-red-600">
                         Ver habilidad <ArrowRight className="h-3 w-3" />
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {reference.moves.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-xl font-black text-gray-900">
+                    <Zap className="h-5 w-5 text-orange-600" />
+                    Movimientos ({reference.moves.length})
+                  </h3>
+                  <Link
+                    href={`/movimientos?q=${encodeURIComponent(trimmedQuery)}`}
+                    className="text-sm font-bold text-red-600 hover:text-red-700"
+                  >
+                    Ver todos
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {reference.moves.map((move) => (
+                    <Link
+                      key={move.slug}
+                      href={`/movimientos/${move.slug}`}
+                      className="rounded-xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-black text-gray-900">
+                          {move.name}
+                        </h4>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white ${
+                            TYPE_COLORS[move.type] ?? 'bg-gray-400'
+                          }`}
+                        >
+                          {getTypeLabel(move.type)}
+                        </span>
+                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                          {DAMAGE_CLASS_LABELS[move.damageClass] ??
+                            move.damageClass}
+                        </span>
+                        <span className="ml-auto text-[10px] font-semibold text-gray-400">
+                          Gen {move.generation}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] font-semibold text-gray-500">
+                        Potencia {move.power ?? '—'} · Precisión{' '}
+                        {move.accuracy ?? '—'} · PP {move.pp ?? '—'}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">
+                        {move.effect}
+                      </p>
+                      <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-red-600">
+                        Ver movimiento y aprendices{' '}
+                        <ArrowRight className="h-3 w-3" />
                       </p>
                     </Link>
                   ))}

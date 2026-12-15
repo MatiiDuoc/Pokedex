@@ -78,6 +78,10 @@ export default function RootLayout({
                 Habilidades
               </Link>
               <span className="text-gray-300">·</span>
+              <Link href="/movimientos" className="text-gray-600 hover:text-red-600">
+                Movimientos
+              </Link>
+              <span className="text-gray-300">·</span>
               <Link href="/mt" className="text-gray-600 hover:text-red-600">
                 MT, MO y DT
               </Link>
@@ -91,9 +95,11 @@ export default function RootLayout({
               </Link>
             </p>
             <p className="mt-1">
-              Datos de Pokémon: PokeAPI. Spawns de Cobbleverse: Cobblemon 1.8.4
-              (MPL-2.0). Insignias de Cobbleverse: LUMYVERSE (CC BY-NC-ND 4.0).
-              Guías elaboradas a partir de la información pública de los juegos.
+              Datos de Pokémon: PokeAPI. Ubicaciones de objetos: PokeDB.
+              Ubicaciones de MT/MO/DT: Bulbapedia (CC BY-NC-SA 2.5). Spawns de
+              Cobbleverse: Cobblemon 1.8.4 (MPL-2.0). Insignias de Cobbleverse:
+              LUMYVERSE (CC BY-NC-ND 4.0). Guías elaboradas a partir de la
+              información pública de los juegos.
             </p>
           </footer>
           <PokemonTeam />

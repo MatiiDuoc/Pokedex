@@ -1,15 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import abilitiesPayload from './reference/abilities.json';
 import itemsPayload from './reference/items.json';
+import itemLocationsPayload from './reference/item-locations.json';
+import machineLocationsPayload from './reference/machine-locations.json';
 import machinesPayload from './reference/machines.json';
+import moveLearnsetsPayload from './reference/move-learnsets.json';
+import movesPayload from './reference/moves.json';
 import pokemonNames from './reference/pokemon-names.json';
-import type { AbilitiesData, ItemsData, MachinesData } from '@/types/reference';
+import pokemonNamesEs from './reference/pokemon-names-es.json';
+import versionsPayload from './reference/versions.json';
+import type {
+  AbilitiesData,
+  ItemLocationsData,
+  ItemsData,
+  MachineLocationsData,
+  MachinesData,
+  MoveLearnsetsData,
+  MovesData,
+  VersionsData,
+} from '@/types/reference';
 import { MAIN_GAMES, MACHINE_GAMES, getMachineGameBySlug } from '@/lib/reference-games';
 
 const abilitiesData = abilitiesPayload as unknown as AbilitiesData;
 const itemsData = itemsPayload as unknown as ItemsData;
 const machinesData = machinesPayload as unknown as MachinesData;
+const movesData = movesPayload as unknown as MovesData;
+const learnsetsData = moveLearnsetsPayload as unknown as MoveLearnsetsData;
+const itemLocationsData =
+  itemLocationsPayload as unknown as ItemLocationsData;
+const machineLocationsData =
+  machineLocationsPayload as unknown as MachineLocationsData;
+const versionsData = versionsPayload as unknown as VersionsData;
 const names = pokemonNames as string[];
+const spanishNames = pokemonNamesEs as Record<string, string>;
 
 describe('datos de referencia generados', () => {
   it('incluye nombres de las 1025 especies', () => {
@@ -106,5 +129,61 @@ describe('datos de referencia generados', () => {
       'colosseum'
     );
     expect(MACHINE_GAMES.length).toBe(24);
+  });
+
+  it('incluye nombres de Pokémon en español', () => {
+    expect(spanishNames['mr-mime']).toBe('Mr. Mime');
+    expect(spanishNames['great-tusk']).toBe('Colmilargo');
+    expect(spanishNames['iron-valiant']).toBe('Ferropaladín');
+    expect(Object.keys(spanishNames)).toHaveLength(1025);
+  });
+
+  it('genera movimientos con estadísticas, efecto y aprendices', () => {
+    expect(movesData.moves.length).toBeGreaterThan(900);
+    const earthquake = movesData.moves.find(
+      (move) => move.slug === 'earthquake'
+    );
+    expect(earthquake?.name).toBe('Terremoto');
+    expect(earthquake?.type).toBe('ground');
+    expect(earthquake?.damageClass).toBe('physical');
+    expect(earthquake?.power).toBe(100);
+    expect(earthquake?.effect.length).toBeGreaterThan(10);
+    expect(earthquake?.descriptions.length).toBeGreaterThan(0);
+
+    const scarletLearners = learnsetsData.learnsets.earthquake?.['scarlet-violet'];
+    expect(scarletLearners?.levelUp?.some(([id]) => id === 50)).toBe(true);
+    expect(Object.keys(learnsetsData.learnsets).length).toBeGreaterThan(700);
+  });
+
+  it('genera ubicaciones de objetos y MT/MO/DT', () => {
+    const potion = itemLocationsData.items['potion'];
+    expect(potion?.acquisitions?.length).toBeGreaterThan(0);
+    expect(
+      potion?.acquisitions?.some(
+        (entry) =>
+          entry.versionGroups.includes('red-blue') &&
+          entry.location === 'Ciudad Verde'
+      )
+    ).toBe(true);
+
+    const fireStone = itemLocationsData.items['fire-stone'];
+    expect(
+      fireStone?.evolutions?.some(
+        (evolution) => evolution.fromId === 37 && evolution.toId === 38
+      )
+    ).toBe(true);
+
+    const oranBerry = itemLocationsData.items['oran-berry'];
+    expect(oranBerry?.heldBy?.some((entry) => entry.pokemonId === 263)).toBe(
+      true
+    );
+
+    const kantoTm01 =
+      machineLocationsData.versionGroups['red-blue']?.tm01;
+    expect(kantoTm01?.locations.join(' ')).toMatch(/Mt\. Moon/);
+    const paldeaTm01 =
+      machineLocationsData.versionGroups['scarlet-violet']?.tm01;
+    expect(paldeaTm01?.locations.join(' ')).toMatch(/East Province/);
+    expect(versionsData.names.red).toBe('Rojo');
   });
 });

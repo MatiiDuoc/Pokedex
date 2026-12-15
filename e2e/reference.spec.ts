@@ -113,3 +113,83 @@ test('el filtro de habilidades de la Pokédex incluye todas las habilidades', as
     page.getByRole('link', { name: /Ver qué hace esta habilidad/ })
   ).toHaveAttribute('href', '/habilidades/intimidate');
 });
+
+test('los movimientos se pueden buscar y muestran sus aprendices', async ({
+  page,
+}) => {
+  await page.goto('/movimientos');
+  await page.locator('#move-search').fill('Terremoto');
+  await expect(
+    page.getByRole('heading', { name: 'Terremoto', exact: true })
+  ).toBeVisible();
+  await page.getByRole('heading', { name: 'Terremoto', exact: true }).click();
+  await expect(page).toHaveURL(/\/movimientos\/earthquake$/);
+  await expect(
+    page.getByRole('heading', { name: 'Pokémon que aprenden Terremoto' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'MT, MO y DT que lo enseñan' })
+  ).toBeVisible();
+  await page.locator('#move-learners-game').selectOption('red-blue-green');
+  await expect(page.getByRole('button', { name: /Por nivel/ })).toBeVisible();
+});
+
+test('la ficha del Pokémon muestra sus movimientos y MT compatibles', async ({
+  page,
+}) => {
+  await page.goto('/pokedex/25');
+  await expect(
+    page.getByRole('heading', { name: 'Movimientos y MT compatibles' })
+  ).toBeVisible();
+  await expect(
+    page.locator('#movimientos').getByRole('button', { name: /MT \/ MO \/ DT/ })
+  ).toBeVisible();
+  await page.locator('#pokemon-moves-game').selectOption('red-blue-green');
+  await page.getByRole('button', { name: /Por nivel/ }).click();
+  await expect(
+    page.locator('#movimientos a[href^="/movimientos/"]').first()
+  ).toBeVisible();
+});
+
+test('las MT muestran dónde se consiguen en cada juego', async ({ page }) => {
+  await page.goto('/mt/red-blue-green');
+  await page.locator('#machine-search').fill('MT01');
+  const card = page.locator('#machine-tm01');
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/Dónde encontrarlo en/)).toBeVisible();
+  await expect(card.getByText(/Mt\. Moon/)).toBeVisible();
+});
+
+test('los objetos muestran ubicaciones y evoluciones', async ({ page }) => {
+  await page.goto('/objetos/potion?juego=red-blue-green');
+  await expect(
+    page.getByRole('heading', { name: 'Dónde encontrarlo' })
+  ).toBeVisible();
+  await expect(page.getByText('Ciudad Verde').first()).toBeVisible();
+
+  await page.goto('/objetos/fire-stone');
+  await expect(
+    page.getByRole('heading', { name: 'Evoluciones con Piedra Fuego' })
+  ).toBeVisible();
+  await expect(page.locator('a[href="/pokedex/38"]').first()).toBeVisible();
+});
+
+test('el autocompletado global encuentra movimientos y nombres en español', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const search = page.locator('#global-search');
+  await search.fill('Colmilargo');
+  const pokemonOption = page
+    .getByRole('option', { name: /Colmilargo/ })
+    .first();
+  await expect(pokemonOption).toBeVisible();
+  await pokemonOption.click();
+  await expect(page).toHaveURL(/\/pokedex\/984(?:#.*)?$/);
+
+  await page.goto('/');
+  await search.fill('Terremoto');
+  await expect(
+    page.getByRole('option', { name: /Terremoto/ }).first()
+  ).toBeVisible();
+});

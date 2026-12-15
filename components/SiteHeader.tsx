@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Disc3, Menu, Package, Search, Sparkles, X } from 'lucide-react';
+import { Disc3, Menu, Package, Search, Sparkles, X, Zap } from 'lucide-react';
 import { useAccount } from '@/components/AccountProvider';
 import GlobalSearchAutocomplete from '@/components/GlobalSearchAutocomplete';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -15,6 +15,7 @@ const links = [
   { href: '/equipo', label: 'Equipo' },
   { href: '/shiny', label: 'Shiny' },
   { href: '/habilidades', label: 'Habilidades' },
+  { href: '/movimientos', label: 'Movimientos' },
   { href: '/mt', label: 'MT/MO' },
   { href: '/objetos', label: 'Objetos' },
   { href: '/buscar', label: 'Buscar' },
@@ -45,6 +46,13 @@ const mobileReferenceLinks = [
     description: 'Qué hace cada habilidad y qué Pokémon la tienen',
     icon: Sparkles,
     color: 'bg-purple-100 text-purple-700',
+  },
+  {
+    href: '/movimientos',
+    label: 'Movimientos',
+    description: 'Qué hace cada movimiento y quién lo aprende',
+    icon: Zap,
+    color: 'bg-orange-100 text-orange-700',
   },
   {
     href: '/mt',
@@ -128,7 +136,7 @@ export default function SiteHeader() {
                     key={link.href}
                     href={link.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 xl:px-2.5 xl:text-sm ${
+                    className={`whitespace-nowrap rounded-lg px-1.5 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 xl:px-2.5 xl:text-sm ${
                       isActive
                         ? 'bg-red-50 text-red-700'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'

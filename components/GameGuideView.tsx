@@ -764,10 +764,17 @@ export default function GameGuideView({
                     Referencia de {game.shortTitle}
                   </h2>
                   <p className="mt-1 text-sm text-gray-600">
-                    Consulta qué enseñan las máquinas de este juego, qué Pokémon
-                    son compatibles y qué objetos ofrece con sus efectos.
+                    Consulta qué enseñan las máquinas de este juego, dónde se
+                    consiguen, qué Pokémon son compatibles y qué objetos ofrece
+                    con sus efectos y ubicaciones.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      href="/movimientos"
+                      className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-700"
+                    >
+                      Movimientos
+                    </Link>
                     {hasMachineReference && (
                       <Link
                         href={`/mt/${game.slug}`}

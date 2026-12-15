@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Disc3, MapPin, Package, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, Disc3, MapPin, Package, Search, Sparkles, Zap } from 'lucide-react';
 import {
   TYPE_COLORS,
   formatDexNumber,
@@ -12,10 +12,12 @@ import {
   getTypeLabel,
 } from '@/lib/pokemon';
 import type { LegendaryCategory } from '@/types/pokemon';
+import { DAMAGE_CLASS_LABELS } from '@/lib/reference';
 import type {
   SearchAbilityResult,
   SearchItemResult,
   SearchMachineResult,
+  SearchMoveResult,
 } from '@/types/reference';
 
 interface SearchPokemon {
@@ -40,6 +42,7 @@ interface SearchResults {
   pokemon: SearchPokemon[];
   games: SearchGame[];
   abilities: SearchAbilityResult[];
+  moves: SearchMoveResult[];
   machines: SearchMachineResult[];
   items: SearchItemResult[];
 }
@@ -48,6 +51,7 @@ const EMPTY_RESULTS: SearchResults = {
   pokemon: [],
   games: [],
   abilities: [],
+  moves: [],
   machines: [],
   items: [],
 };
@@ -55,6 +59,7 @@ const EMPTY_RESULTS: SearchResults = {
 type FlatItem =
   | { type: 'pokemon'; value: SearchPokemon }
   | { type: 'ability'; value: SearchAbilityResult }
+  | { type: 'move'; value: SearchMoveResult }
   | { type: 'machine'; value: SearchMachineResult }
   | { type: 'item'; value: SearchItemResult }
   | { type: 'game'; value: SearchGame };
@@ -87,6 +92,10 @@ export default function GlobalSearchAutocomplete({
       type: 'ability' as const,
       value: ability,
     })),
+    ...results.moves.map((move) => ({
+      type: 'move' as const,
+      value: move,
+    })),
     ...results.machines.map((machine) => ({
       type: 'machine' as const,
       value: machine,
@@ -104,7 +113,8 @@ export default function GlobalSearchAutocomplete({
   const featured = results.pokemon[0];
   const otherPokemon = results.pokemon.slice(1);
   const abilitiesStart = results.pokemon.length;
-  const machinesStart = abilitiesStart + results.abilities.length;
+  const movesStart = abilitiesStart + results.abilities.length;
+  const machinesStart = movesStart + results.moves.length;
   const itemsStart = machinesStart + results.machines.length;
   const gamesStart = itemsStart + results.items.length;
 
@@ -125,6 +135,7 @@ export default function GlobalSearchAutocomplete({
           pokemon: data.pokemon ?? [],
           games: data.games ?? [],
           abilities: data.abilities ?? [],
+          moves: data.moves ?? [],
           machines: data.machines ?? [],
           items: data.items ?? [],
         });
@@ -164,6 +175,10 @@ export default function GlobalSearchAutocomplete({
     }
     if (item.type === 'ability') {
       router.push(`/habilidades/${item.value.slug}`);
+      return;
+    }
+    if (item.type === 'move') {
+      router.push(`/movimientos/${item.value.slug}`);
       return;
     }
     if (item.type === 'machine') {
@@ -230,7 +245,7 @@ export default function GlobalSearchAutocomplete({
         }}
       >
         <label htmlFor={inputId} className="sr-only">
-          Buscar Pokémon, habilidad, MT, objeto o guía
+          Buscar Pokémon, habilidad, movimiento, MT, objeto o guía
         </label>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         <input
@@ -254,7 +269,7 @@ export default function GlobalSearchAutocomplete({
             if (hasQuery) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar Pokémon, habilidad, MT, objeto o juego..."
+          placeholder="Buscar Pokémon, habilidad, movimiento, MT, objeto o juego..."
           className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-500 focus:border-red-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-200"
         />
       </form>
@@ -394,6 +409,56 @@ export default function GlobalSearchAutocomplete({
                       </span>
                       <span className="block truncate text-[10px] text-gray-500">
                         {ability.effect}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 flex-none text-gray-300" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && results.moves.length > 0 && (
+            <div className="border-b border-gray-100 p-2">
+              <p className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <Zap className="h-3 w-3" />
+                Movimientos
+              </p>
+              {results.moves.map((move, index) => {
+                const flatIndex = movesStart + index;
+                return (
+                  <button
+                    key={`move-${move.slug}`}
+                    id={`${inputId}-item-${flatIndex}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === flatIndex}
+                    onMouseEnter={() => setActiveIndex(flatIndex)}
+                    onClick={() => goToItem({ type: 'move', value: move })}
+                    className={rowClass(flatIndex)}
+                  >
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+                      <Zap className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-gray-900">
+                          {move.name}
+                        </span>
+                        <span
+                          className={`flex-none rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase text-white ${
+                            TYPE_COLORS[move.type] ?? 'bg-gray-400'
+                          }`}
+                        >
+                          {getTypeLabel(move.type)}
+                        </span>
+                        <span className="flex-none text-[9px] font-semibold text-gray-400">
+                          {DAMAGE_CLASS_LABELS[move.damageClass] ??
+                            move.damageClass}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[10px] text-gray-500">
+                        {move.effect}
                       </span>
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 flex-none text-gray-300" />

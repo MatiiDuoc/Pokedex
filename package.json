@@ -24,6 +24,9 @@
     "data:abilities": "node scripts/generate-reference-abilities.mjs",
     "data:items": "node scripts/generate-reference-items.mjs",
     "data:machines": "node scripts/generate-reference-machines.mjs",
+    "data:reference-moves": "node scripts/generate-reference-moves.mjs",
+    "data:locations": "node scripts/generate-reference-locations.mjs",
+    "data:reference": "node scripts/generate-reference-abilities.mjs && node scripts/generate-reference-items.mjs && node scripts/generate-reference-machines.mjs && node scripts/generate-reference-moves.mjs && node scripts/generate-reference-locations.mjs",
     "data:cobbleverse": "node scripts/generate-cobbleverse-data.mjs"
   },
   "dependencies": {

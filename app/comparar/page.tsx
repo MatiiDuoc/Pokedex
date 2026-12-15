@@ -339,13 +339,15 @@ function ComparisonCard({
           <p className="text-xs font-bold text-gray-500">Habilidades</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {detail.abilities.map((ability) => (
-              <span
+              <Link
                 key={ability.name}
-                className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700"
+                href={`/habilidades/${ability.name}`}
+                title={ability.description || ability.displayName}
+                className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700 transition hover:bg-purple-100 hover:text-purple-700"
               >
                 {ability.displayName}
                 {ability.isHidden ? ' (oculta)' : ''}
-              </span>
+              </Link>
             ))}
           </div>
         </div>

@@ -10,7 +10,7 @@ import {
   getGenerationFromId,
   getLegendaryCategory,
 } from '@/lib/pokemon';
-import { getAbilityBySlug } from '@/services/referenceData';
+import { getAbilityBySlug, getItemBySlug } from '@/services/referenceData';
 import type { LegendaryCategory, PokemonStat } from '@/types/pokemon';
 
 const MOVE_NAMES_ES = moveNamesEs as Record<string, string>;
@@ -84,6 +84,7 @@ export interface EvolutionNode {
   artworkUrl: string;
   shinyArtworkUrl: string;
   method: string | null;
+  itemSlug: string | null;
   children: EvolutionNode[];
 }
 
@@ -133,40 +134,73 @@ function pickLocalizedText(
   return cleanFlavorText(spanish?.text ?? english?.text ?? '');
 }
 
-function getEvolutionMethod(details: EvolutionDetail[]): string | null {
-  if (details.length === 0) return null;
+function resolveItem(slug: string): { name: string; itemSlug: string | null } {
+  const item = getItemBySlug(slug);
+  return {
+    name: item?.name ?? formatPokemonName(slug),
+    itemSlug: item ? slug : null,
+  };
+}
+
+function getEvolutionMethod(details: EvolutionDetail[]): {
+  method: string | null;
+  itemSlug: string | null;
+} {
+  if (details.length === 0) return { method: null, itemSlug: null };
   const detail = details[0];
 
-  if (detail.min_level) return `Nivel ${detail.min_level}`;
-  if (detail.item) return `Usar ${detail.item.name.replace(/-/g, ' ')}`;
-  if (detail.held_item) return `Con ${detail.held_item.name.replace(/-/g, ' ')}`;
-  if (detail.trigger.name === 'trade') return 'Intercambio';
-  if (detail.trigger.name === 'use-item') return 'Usar objeto';
+  if (detail.min_level) {
+    return { method: `Nivel ${detail.min_level}`, itemSlug: null };
+  }
+  if (detail.item) {
+    const item = resolveItem(detail.item.name);
+    return { method: `Usar ${item.name}`, itemSlug: item.itemSlug };
+  }
+  if (detail.held_item) {
+    const item = resolveItem(detail.held_item.name);
+    const prefix = detail.trigger.name === 'trade' ? 'Intercambio con' : 'Con';
+    return { method: `${prefix} ${item.name}`, itemSlug: item.itemSlug };
+  }
+  if (detail.trigger.name === 'trade') {
+    return { method: 'Intercambio', itemSlug: null };
+  }
+  if (detail.trigger.name === 'use-item') {
+    return { method: 'Usar objeto', itemSlug: null };
+  }
   if (detail.known_move) {
     const moveName =
       MOVE_NAMES_ES[detail.known_move.name] ??
       detail.known_move.name.replace(/-/g, ' ');
-    return `Conocer ${moveName}`;
+    return { method: `Conocer ${moveName}`, itemSlug: null };
   }
-  if (detail.location) return `En ${detail.location.name.replace(/-/g, ' ')}`;
-  if (detail.trigger.name === 'level-up') return 'Subir de nivel';
+  if (detail.location) {
+    return {
+      method: `En ${detail.location.name.replace(/-/g, ' ')}`,
+      itemSlug: null,
+    };
+  }
+  if (detail.trigger.name === 'level-up') {
+    return { method: 'Subir de nivel', itemSlug: null };
+  }
   if (detail.trigger.name !== 'level-up') {
-    return detail.trigger.name.replace(/-/g, ' ');
+    return { method: detail.trigger.name.replace(/-/g, ' '), itemSlug: null };
   }
 
-  return null;
+  return { method: null, itemSlug: null };
 }
 
 function buildEvolutionTree(link: EvolutionChainLink): EvolutionNode | null {
   const id = getIdFromResourceUrl(link.species.url);
   if (id === null) return null;
+  const evolution = getEvolutionMethod(link.evolution_details);
 
   return {
     id,
     name: link.species.name,
     artworkUrl: getArtworkUrl(id),
     shinyArtworkUrl: getShinyArtworkUrl(id),
-    method: getEvolutionMethod(link.evolution_details),
+    method: evolution.method,
+    itemSlug: evolution.itemSlug,
     children: link.evolves_to
       .map((child) => buildEvolutionTree(child))
       .filter((child): child is EvolutionNode => child !== null),
